@@ -1,0 +1,152 @@
+# AgentVerse 3D: project notes for Claude
+
+Read this first. It explains what we're building and where everything is, so you
+don't need to scan the whole folder.
+
+## What it is
+
+A Web Technologies semester project (COMSATS Wah, instructor Sir Ikramul Haq).
+Team: Muhammad Zunair (FA24BSE059) and Muhammad Sultan Abbas (FA24BSE013).
+
+AgentVerse 3D is a **task-agnostic multi-agent platform** you can watch as a game.
+
+- **Backend (not built yet):** FastAPI + LangGraph + Groq. It runs a multi-agent
+  workflow and streams every agent step as a small JSON event over a WebSocket.
+- **Frontend (built, in `frontend/`):** a cartoon 3D island, a "playground" in the
+  spirit of Bruno Simon's site, but with our own look (no car, no copied scenes).
+  You walk a character around the island. Each agent lives in its own building.
+  Walk into a yard to "talk" to that agent and see what it is doing live.
+
+The world **is** the data: buildings react because real agents are working.
+A handoff is a paper plane flying between buildings; an error sets the lab on fire.
+
+## The four agents (demo workflow)
+
+| id | Name | Building | Colour | Position (x, z) |
+|---|---|---|---|---|
+| planner | Planner | War Room (tower, kanban board) | #8b5cf6 | (0, -13) |
+| researcher | Researcher | Library (giant books, telescope) | #06b6d4 | (-13, 0) |
+| analyst | Analyst | Lab (chart screen, beakers; catches fire on error) | #f59e0b | (13, 0) |
+| writer | Writer | Cottage (giant pencil, mailbox, paper pile) | #3b82f6 | (0, 13) |
+
+The fountain in the centre is the **shared LangGraph state**. Its version goes up each time a handoff lands.
+All agent data lives in `frontend/src/data/agents.js`. To add an agent, start there.
+
+## Stack
+
+React 19 + Vite 8, three.js 0.187 through React Three Fiber 9 and drei 10, zustand 5 for state.
+No physics library: movement, collisions and pushable props are simple circle maths in `systems.js`.
+All 3D models are currently code-built primitives (toon shading + inverted-hull outlines).
+**Blender only** for real models later. Never suggest Unity or Unreal.
+
+## Run it
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173 (also on your LAN, so you can open it on a phone)
+npm run build        # production build to frontend/dist (base './', works from any folder)
+```
+
+URL options:
+- `?ws=ws://localhost:8000/ws/run`: live mode. Events come from the backend instead of the mock run.
+- `?debug`: exposes `window.__av = { useRun, input, world }` for tests and the browser console.
+
+## How it works (simple version first)
+
+Events come in, the store turns them into "who is doing what", and the 3D world only
+reacts to the store. The world never talks to LangGraph.
+
+```
+mockRun.js (timed events)  ─┐
+                            ├─> store/useRun.js  applyEvent()  -> agents' status, feed, stats
+socket.js (?ws= live)      ─┘          │
+                                       └─> bus.emit(type, ev) -> one-off effects (planes, puffs, confetti)
+world/Game.jsx useFrame loop: tick(dt) -> stepPlayer -> stepProps -> stepZones -> animateStations -> fx.update -> stepCamera
+React HUD (ui/*) subscribes to small slices of the store.
+```
+
+- **State** (`store/useRun.js`, zustand): `applyEvent` is a pure reducer. `tick(dt)` plays mock
+  events on a clock; `ingest(ev)` applies live events. Effects are emitted *after* state updates.
+- **Input** (`input/input.js`): one plain mutable `input` object (keys, joystick, tap, travel, zoom).
+  Keyboard, touch joystick and taps all write into it; the game loop reads it. `live.player` is
+  published for the minimap without React renders. `IS_TOUCH` switches on the phone UI.
+- **World** (`world/`): imperative three.js builders, added to the R3F scene once in `Game.jsx`.
+- **HUD** (`ui/`): HTML on top of the canvas, sticker style (3px ink border, hard `0 5px 0` shadow).
+
+## File map
+
+```
+frontend/
+  index.html              fonts (Fredoka, Nunito, JetBrains Mono), viewport-fit=cover for phones
+  vite.config.js          base './'
+  src/
+    main.jsx              React root (+ ?debug handle)
+    App.jsx               <Canvas> (shadows="percentage", flat, adaptive dpr) + HUD layers
+    styles.css            all UI styles; phone (max-width 700px) and landscape (max-height 500px) rules
+    data/agents.js        AGENTS, AGENT_IDS, STATUS_LABEL
+    events/schema.js      event types, describe(ev) (one sentence per event), eventColor(ev)
+    events/mockRun.js     MOCK_RUN: ~52 s recorded run, incl. an analyst KeyError at 28 s + retry; sample report
+    events/bus.js         tiny pub/sub for one-off effects
+    events/socket.js      live WebSocket mode (?ws=)
+    store/useRun.js       zustand store (run, phase, agents, feed, stats, near/dialog, report)
+    input/input.js        shared input object, keyboard hook, IS_TOUCH
+    world/toolkit.js      toon material M(), add() with outline, seeded rnd, canvasTex, toWorld
+    world/island.js       sea, beach, plaza, fountain crystal, paths, lamps, signpost, trees, rocks, clouds, dock
+    world/stations.js     4 buildings + robot NPCs + fx refs (orbiting books, fire/smoke/siren, pencil...)
+    world/player.js       the explorer character (leg/arm pivots for walk cycle)
+    world/props.js        pushable crates, beach balls, barrels
+    world/effects.js      paper plane (handoff), puff, tap ring, confetti
+    world/buildWorld.js   assembles everything: sky, lights, colliders, player body (spawn -3.5, 4.5)
+    world/systems.js      per-frame systems: player, props, zones, station animation, follow camera
+    world/Game.jsx        R3F bridge: useFrame loop, bus subscriptions, pointer tap/pinch/wheel, Html labels
+    ui/Hud.jsx            quest card, minimap + pause, event feed (desktop), error toast, done banner, talk prompt, hotbar
+    ui/Dialog.jsx         RPG-style agent dialog (typewriter line, tool in hand, recent log)
+    ui/Minimap.jsx        canvas minimap (rotated to match the camera)
+    ui/Joystick.jsx       touch joystick + jump button
+    ui/StartScreen.jsx    title screen with controls
+    ui/ReportModal.jsx    report.md viewer (tiny built-in markdown renderer)
+docs/EVENTS.md            the event contract for the backend
+```
+
+## Controls
+
+Desktop: WASD/arrows walk, Shift run, Space jump, E talk, Esc leave, 1-4 fast travel, P pause,
+R restart (when idle/done), click the ground to walk, mouse wheel to zoom.
+Phone: joystick, tap the ground to walk, jump button, tap a hotbar slot to fast travel, pinch to zoom.
+Walking onto the fountain (or "Start now") starts the mock run. Walking into a yard (4.4 m from the robot) opens that agent's dialog.
+
+## Event contract (summary; full version in docs/EVENTS.md)
+
+```json
+{ "t": 11.0, "type": "tool_call", "agent": "researcher",
+  "tool": { "name": "web_search", "args": "q=\"EV sales\"" }, "text": "Searching the web…", "tokens": 120 }
+```
+Types: `run_start`, `agent_start`, `thinking`, `tool_call`, `tool_result`, `error`, `agent_done`,
+`handoff` (`from`, `to`, `payload.file`), `run_done`.
+
+## Status
+
+Done:
+- Walkable playground frontend: island, 4 stations, character, pushable props, follow camera
+  (swings to a side view in yards), occluder hiding, event effects, full HUD, mobile controls.
+- Tested in headless Chromium on desktop (1280x800) and iPhone 13 portrait: full mock run plays
+  to the end with no page errors. A test of the fountain start, ball pushing and landscape phone
+  was interrupted before it finished, so re-check those on a real phone.
+
+Next ideas (not started):
+1. FastAPI backend: LangGraph graph with these 4 agents + Groq, a `/ws/run` WebSocket that emits the events above.
+2. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
+   actions (idle, walk, thinking, error, celebrate) played with drei `useAnimations`.
+3. Sound (footsteps, plane whoosh, error siren), a light/dark or day/night toggle, run history and replay.
+4. Hosting: Netlify/Vercel or GitHub Pages from `frontend/dist`.
+
+Known warnings: "THREE.Clock deprecated" comes from inside R3F; safe to ignore.
+
+## Working conventions
+
+- Zunair is backend-strong (Python, LangGraph, Groq) and learning frontend/JS. Explain complex logic
+  in simple everyday English first, then the mechanics. Casual, direct, no filler.
+- Clean, well-commented code. Keep the "world only reacts to the store" rule.
+- Original art direction: don't recreate Bruno Simon's site (no car, no copied scenes or look).
+- Mock data in `mockRun.js` is sample/demo data, labelled as such in the report.

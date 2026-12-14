@@ -1,0 +1,82 @@
+// A round minimap drawn on a <canvas>. It redraws itself with
+// requestAnimationFrame straight from `live` and the store, so React never
+// re-renders it 60 times a second.
+import { useEffect, useRef } from 'react';
+import { AGENTS, AGENT_IDS } from '../data/agents.js';
+import { live, IS_TOUCH } from '../input/input.js';
+import { useRun } from '../store/useRun.js';
+
+const R = 22; // island radius in world units
+// Camera looks along (-0.32, -0.72) on the ground; rotate that to screen-up.
+const VIEW_TURN = Math.atan2(0.32, 0.72);
+
+export default function Minimap() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv.getContext('2d');
+    const px = IS_TOUCH ? 84 : 112;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = cv.height = px * dpr;
+    cv.style.width = cv.style.height = `${px}px`;
+    ctx.scale(dpr, dpr);
+    const s = px / 2 / (R + 2); // world → pixels
+    const c = px / 2;
+    let raf;
+    const draw = () => {
+      const { agents } = useRun.getState();
+      ctx.clearRect(0, 0, px, px);
+      ctx.save();
+      // Turn the map so "up" matches the direction the camera looks.
+      ctx.translate(c, c);
+      ctx.rotate(VIEW_TURN);
+      ctx.translate(-c, -c);
+      ctx.fillStyle = '#6ec3e6';
+      ctx.beginPath();
+      ctx.arc(c, c, c - 1, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#7cc95e';
+      ctx.beginPath();
+      ctx.arc(c, c, R * s, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#efe4cc';
+      ctx.beginPath();
+      ctx.arc(c, c, 5.4 * s, 0, 7);
+      ctx.fill();
+      for (const id of AGENT_IDS) {
+        const [x, z] = AGENTS[id].pos;
+        const st = agents[id].status;
+        const busy = st === 'thinking' || st === 'tool' || st === 'error';
+        const pulse = busy ? 1 + Math.sin(performance.now() / 180) * 0.25 : 1;
+        ctx.fillStyle = st === 'error' ? '#ef4444' : AGENTS[id].color;
+        ctx.strokeStyle = '#2b2440';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(c + x * s, c + z * s, 4.5 * pulse, 0, 7);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // player arrow
+      const { x, z, ry } = live.player;
+      ctx.save();
+      ctx.translate(c + x * s, c + z * s);
+      ctx.rotate(-ry + Math.PI);
+      ctx.fillStyle = '#ffcf3f';
+      ctx.strokeStyle = '#2b2440';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(4.5, 4.5);
+      ctx.lineTo(-4.5, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="minimap" aria-label="Minimap" />;
+}
