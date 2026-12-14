@@ -102,7 +102,10 @@ frontend/
     world/island.js       sea, beach, plaza, fountain, paths, lamps, benches, signpost, pond, scattered nature, grass/flowers, clouds, dock
     world/nature.js       builders: oak, pine, palm, bush, rock, stump, mushrooms, bench
     world/physics.js      Rapier setup: ground, static pillars, addBody(), fixed 60 Hz step, reset()
-    world/stations.js     4 buildings + robot NPCs + fx refs (orbiting books, fire/smoke/siren, pencil...)
+    world/stations.js     4 buildings + fx refs (orbiting books, fire/smoke/siren, pencil...); robots come from robots.js
+    world/robots.js       one distinct robot per agent (build + per-status personality poses): Planner (legs, cap,
+                          clipboard), Researcher (hovers, glasses, dish, book), Analyst (treads, TV face, gauge,
+                          beaker), Writer (unicycle, beret, quill, notepad). animateRobot() runs every frame.
     world/player.js       the explorer character (leg/arm pivots for walk cycle)
     world/props.js        physics props: crate pyramids, beach balls, barrels, logs
     world/effects.js      paper plane (handoff), puff, tap ring, confetti, falling leaves

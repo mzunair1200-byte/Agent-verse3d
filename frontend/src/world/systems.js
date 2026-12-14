@@ -11,6 +11,7 @@ import { AGENT_IDS } from '../data/agents.js';
 import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { ISLAND } from './layout.js';
+import { animateRobot } from './robots.js';
 
 const ISLAND_R = ISLAND.walk; // you can walk up to the beach, not into the sea
 const PLAYER_R = 0.45;
@@ -407,7 +408,6 @@ export function stepZones(w) {
 }
 
 // Robots and their stations react to each agent's status.
-const RED = new THREE.Color('#ef4444');
 export function animateStations(w, time, dt) {
   const { agents } = useRun.getState();
   for (const id of AGENT_IDS) {
@@ -417,48 +417,9 @@ export function animateStations(w, time, dt) {
     st.status = status;
     const n = st.npc;
     const fx = st.fx;
-    const ph = time * 2 + id.length; // different phase per robot
 
-    // --- robot body language ---
-    let bob = Math.sin(ph) * 0.04;
-    let tilt = 0;
-    let armL = 0.25;
-    let armR = -0.25;
-    let shake = 0;
-    if (status === 'thinking') {
-      tilt = Math.sin(time * 1.5) * 0.22;
-      armR = -1.9 + Math.sin(time * 3) * 0.1; // hand on chin
-    } else if (status === 'tool') {
-      bob = Math.abs(Math.sin(time * 8)) * 0.12;
-      armL = 0.6 + Math.sin(time * 12) * 0.6;
-      armR = -0.6 - Math.sin(time * 12 + 1) * 0.6;
-    } else if (status === 'done') {
-      bob = Math.abs(Math.sin(time * 3)) * 0.06;
-      armL = 2.4;
-      armR = -2.4;
-    } else if (status === 'error') {
-      shake = Math.sin(time * 40) * 0.05;
-      armL = 2.8 + Math.sin(time * 14) * 0.3;
-      armR = -2.8 - Math.sin(time * 14) * 0.3;
-    } else if (status === 'waiting') {
-      tilt = Math.sin(time * 0.8) * 0.08;
-    }
-    n.body.position.y = bob;
-    n.body.position.x = shake;
-    n.head.rotation.z += (tilt - n.head.rotation.z) * 0.15;
-    n.arms[0].rotation.z += (-armL - n.arms[0].rotation.z) * 0.2;
-    n.arms[1].rotation.z += (-armR - n.arms[1].rotation.z) * 0.2;
-    if (changed) {
-      const col = status === 'error' ? RED : new THREE.Color(n.color);
-      n.eyeMat.color.copy(col);
-      n.eyeMat.emissive.copy(col);
-      n.ballMat.color.copy(col);
-      n.ballMat.emissive.copy(col);
-      n.eyes.forEach((e) => (e.scale.y = status === 'done' ? 0.35 : 1));
-    }
-    const blink = Math.sin(time * 0.9 + id.length) > 0.985 ? 0.1 : status === 'done' ? 0.35 : 1;
-    n.eyes.forEach((e) => (e.scale.y = blink));
-    n.ballMat.emissiveIntensity = status === 'idle' || status === 'waiting' ? 0.1 : 0.6 + Math.sin(time * (status === 'error' ? 14 : 5)) * 0.4;
+    // --- the robot: each agent has its own body language (robots.js) ---
+    animateRobot(n, status, time, dt, changed);
 
     // --- station props ---
     if (id === 'planner') {
