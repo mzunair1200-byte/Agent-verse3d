@@ -25,6 +25,8 @@ export const IS_TOUCH =
 export function useKeyboard() {
   useEffect(() => {
     const down = (e) => {
+      // Typing in a form (login, sign up): the game must not react to those keys.
+      if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       const k = e.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       const s = useRun.getState();

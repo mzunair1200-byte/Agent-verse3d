@@ -1,0 +1,67 @@
+"""Settings for the backend.
+
+Simple version: every setting comes from an environment variable (or from a
+backend/.env file), and each one has a sensible default so `uvicorn app.main:app`
+just works on a fresh checkout.
+"""
+import os
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent  # the backend/ folder
+
+
+def _load_dotenv() -> None:
+    """Read backend/.env (KEY=VALUE lines) into os.environ, without overriding real env vars."""
+    env_file = BASE_DIR / ".env"
+    if not env_file.exists():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip())
+
+
+def _secret_key() -> str:
+    """The key that signs login tokens. Generated once and kept in backend/.secret_key."""
+    key = os.environ.get("AV_SECRET_KEY")
+    if key:
+        return key
+    path = BASE_DIR / ".secret_key"
+    if path.exists():
+        return path.read_text(encoding="utf-8").strip()
+    key = secrets.token_urlsafe(48)
+    path.write_text(key, encoding="utf-8")
+    return key
+
+
+def _database_url() -> str:
+    url = os.environ.get("AV_DATABASE_URL") or "sqlite:///./agentverse.db"
+    # Relative SQLite paths are relative to backend/, not to wherever uvicorn was started.
+    if url.startswith("sqlite:///./"):
+        url = f"sqlite:///{(BASE_DIR / url.removeprefix('sqlite:///./')).as_posix()}"
+    return url
+
+
+@dataclass(frozen=True)
+class Settings:
+    secret_key: str
+    database_url: str
+    token_minutes: int
+    # Which web pages may call this API: localhost and private LAN addresses (so a phone
+    # on the same Wi-Fi works). Set AV_CORS_ORIGIN_REGEX when you host the frontend.
+    cors_origin_regex: str
+    jwt_algorithm: str = "HS256"
+
+
+_load_dotenv()
+settings = Settings(
+    secret_key=_secret_key(),
+    database_url=_database_url(),
+    token_minutes=int(os.environ.get("AV_TOKEN_MINUTES") or 60 * 24 * 7),
+    cors_origin_regex=os.environ.get("AV_CORS_ORIGIN_REGEX")
+    or r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$",
+)

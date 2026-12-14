@@ -104,6 +104,8 @@ export const useRun = create((set, get) => ({
 
   play: () => set({ started: true }),
   setMode: (mode) => set({ mode }),
+  // Back to the demo: mock mode with a fresh, idle run (see events/socket.js leaveLive()).
+  leaveLive: () => set({ ...freshRun(), mode: 'mock', link: null }),
   setLinkStatus: (link) => set({ link, phase: link === 'connected' ? 'running' : get().phase }),
 
   startRun: () => {
