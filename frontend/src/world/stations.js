@@ -1,5 +1,5 @@
 // The four agent stations. Each one is a themed building + yard + a robot NPC
-// (the agent itself) + some "fx" props that come alive when the agent works:
+// (the agent itself, see robots.js: each one looks and moves differently) + some "fx" props that come alive when the agent works:
 //   Planner    → war-room tower, kanban board, flag waves while planning
 //   Researcher → library, giant books, telescope; books orbit during web_search
 //   Analyst    → lab with chart screen and beakers; catches fire on an error
@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AGENTS } from '../data/agents.js';
+import { buildRobot } from './robots.js';
 import { add, M, rnd, canvasTex, gradient, FONT, INK, toWorld } from './toolkit.js';
 
 // A simple cottage shell reused by three stations.
@@ -19,36 +20,6 @@ function house(g, { w, d, h, roof, roofH = 2.2, chimney, windowMat }) {
   const wm = windowMat || M('#fff3b0', '#ffd76a');
   for (const sx of [-1, 1]) add(g, new THREE.BoxGeometry(0.75, 0.75, 0.1), '#fff3b0', { x: sx * w * 0.3, y: h * 0.62, z: d / 2 + 0.04, mat: wm, outline: 0.05 });
   if (chimney) add(g, new THREE.BoxGeometry(0.55, 1.4, 0.55), '#c26b4a', { x: w * 0.25, y: h + 1.2, z: -d * 0.15, outline: 0.04 });
-}
-
-// The agent: a small round robot. Returns the parts we animate.
-function robot(g, id, x, z) {
-  const a = AGENTS[id];
-  const r = new THREE.Group();
-  r.position.set(x, 0, z);
-  g.add(r);
-  add(r, new THREE.CylinderGeometry(0.3, 0.38, 0.25, 12), '#3f3a52', { y: 0.13 });
-  const body = new THREE.Group(); // everything above the wheel base bobs
-  r.add(body);
-  add(body, new RoundedBoxGeometry(0.95, 0.85, 0.7, 4, 0.18), a.color, { y: 0.8, outline: 0.05 });
-  const head = new THREE.Group();
-  head.position.y = 1.62;
-  body.add(head);
-  add(head, new RoundedBoxGeometry(1.0, 0.72, 0.72, 4, 0.2), '#ffffff', { outline: 0.05 });
-  add(head, new RoundedBoxGeometry(0.76, 0.46, 0.08, 2, 0.06), '#1d1a2e', { z: 0.34 });
-  const eyeMat = M(a.color, a.color, true); // unique: turns red on error
-  const eyes = [-0.17, 0.17].map((sx) => add(head, new THREE.BoxGeometry(0.11, 0.13, 0.04), a.color, { x: sx, y: 0.02, z: 0.39, mat: eyeMat, cast: false }));
-  add(head, new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6), '#3f3a52', { y: 0.53 });
-  const ballMat = M(a.color, a.color, true);
-  const ball = add(head, new THREE.SphereGeometry(0.11, 10, 8), a.color, { y: 0.76, mat: ballMat, outline: 0.1 });
-  const arms = [-1, 1].map((sx) => {
-    const p = new THREE.Group(); // shoulder pivot so arms can wave
-    p.position.set(sx * 0.6, 1.1, 0);
-    body.add(p);
-    add(p, new THREE.CapsuleGeometry(0.1, 0.4, 4, 8), a.color, { y: -0.25, outline: 0.08 });
-    return p;
-  });
-  return { root: r, body, head, eyes, eyeMat, ball, ballMat, arms, color: a.color };
 }
 
 // Station factories. Each returns { npc, fx } and pushes colliders.
@@ -93,7 +64,7 @@ const BUILD = {
     add(tbl, new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8), '#f7e7c6', { y: 1.12, rz: Math.PI / 2, ry: 0.4, outline: 0.08 });
     add(tbl, new THREE.BoxGeometry(0.7, 0.02, 0.5), '#f7e7c6', { x: 0.2, y: 1.03, z: 0.3, ry: 0.3 });
     return {
-      npc: robot(g, 'planner', 1.6, 3.3),
+      npc: buildRobot(g, 'planner', 1.6, 3.3),
       solids: [[0, 0, 2.3], [3.4, 1.6, 1.0], [-3.3, 1.4, 1.0]],
       labelY: 9.0,
     };
@@ -115,7 +86,7 @@ const BUILD = {
     tel.add(fx.scope);
     add(fx.scope, new THREE.CylinderGeometry(0.16, 0.24, 1.6, 10), '#14b8c4', { rx: -0.9, outline: 0.07 });
 
-    const npc = robot(g, 'researcher', 1.6, 3.2);
+    const npc = buildRobot(g, 'researcher', 1.6, 3.2);
     // Tool fx: books that orbit the robot and a magnifying glass above it.
     fx.orbit = new THREE.Group();
     fx.orbit.position.set(1.6, 2.3, 3.2);
@@ -210,7 +181,7 @@ const BUILD = {
       s.visible = false;
       fx.steam.push(s);
     }
-    return { npc: robot(g, 'analyst', 1.6, 3.2), solids: [[0, 0, 2.6], [-3.4, 1.4, 0.9], [3.3, 1.3, 1.0]], labelY: 6.4 };
+    return { npc: buildRobot(g, 'analyst', 1.6, 3.2), solids: [[0, 0, 2.6], [-3.4, 1.4, 0.9], [3.3, 1.3, 1.0]], labelY: 6.4 };
   },
 
   writer(g, fx) {
@@ -235,7 +206,7 @@ const BUILD = {
       p.visible = i < 2; // the pile grows while the report is written
       fx.papers.push(p);
     }
-    return { npc: robot(g, 'writer', 1.6, 3.1), solids: [[0, 0, 2.4], [-3.0, 0.6, 0.5], [2.8, 2.6, 0.4], [3.1, 0.2, 0.7]], labelY: 6.4 };
+    return { npc: buildRobot(g, 'writer', 1.6, 3.1), solids: [[0, 0, 2.4], [-3.0, 0.6, 0.5], [2.8, 2.6, 0.4], [3.1, 0.2, 0.7]], labelY: 6.4 };
   },
 };
 
