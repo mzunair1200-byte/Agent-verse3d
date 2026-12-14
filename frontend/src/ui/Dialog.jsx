@@ -1,4 +1,4 @@
-// RPG-style dialog: opens when you walk into an agent's yard.
+// RPG-style dialog: opens when you ask to talk (E / tap the prompt) in an agent's yard.
 // The agent "speaks" its latest reasoning line with a typewriter effect,
 // shows the tool in its hand and its recent work log.
 import { useEffect, useState } from 'react';

@@ -169,7 +169,7 @@ function Banner() {
   );
 }
 
-// "Talk" prompt when you are in a yard but closed the dialog.
+// "Talk to ..." prompt: shown when you are in an agent's yard and the dialog is not open.
 function TalkPrompt() {
   const near = useRun((s) => s.near);
   const dialog = useRun((s) => s.dialog);

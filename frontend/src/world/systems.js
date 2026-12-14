@@ -1,22 +1,25 @@
 // The per-frame game logic, split into small "systems" that Game.jsx calls
 // in order every frame:
 //   stepPlayer      input → movement, collisions, jumping, walk animation
-//   stepProps       pushable crates / balls slide and bump
-//   stepZones       which agent's yard are we in? (opens the dialog)
+//   stepProps       the player shoves physics props; physics steps; lost props respawn
+//   stepNature      trees and bushes wobble when bumped (and drop leaves)
+//   stepZones       which agent's yard are we in? (shows the talk prompt)
 //   animateStations robots + station props react to each agent's status
-//   stepCamera      smooth follow camera, hides trees that block the view
+//   stepCamera      smooth follow camera, hides trees that block the view, moves the sun
 import * as THREE from 'three';
 import { AGENT_IDS } from '../data/agents.js';
 import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
+import { ISLAND } from './layout.js';
 
-const ISLAND_R = 21.4; // you can walk up to the beach, not into the sea
+const ISLAND_R = ISLAND.walk; // you can walk up to the beach, not into the sea
 const PLAYER_R = 0.45;
 const SPEED = 6.5;
 const RUN_SPEED = 9.5;
 const GRAVITY = 24;
 const ZONE_R = 4.4; // distance from a robot that counts as "in its yard"
 const FOUNTAIN_R = 3.9;
+const PLAYER_MASS = 3; // how "heavy" the player feels when pushing props (kg-ish)
 
 const tmp = new THREE.Vector3();
 
@@ -52,6 +55,9 @@ function resolve(p, r, colliders) {
 export function stepPlayer(w, dt, camera, camTarget, time) {
   const b = w.body;
   const { fx, fz, rx, rz } = cameraAxes(camera, camTarget);
+  const ox = b.x; // where we started this frame (to measure speed)
+  const oz = b.z;
+  let teleported = false;
 
   // 1. Read input: keys, then joystick, then tap-to-walk target.
   let mx = 0;
@@ -93,7 +99,7 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
       b.target = null;
       b.ry = Math.atan2(st.npcPos.x - b.x, st.npcPos.z - b.z);
       w.fx.puff(new THREE.Vector3(b.x, 0.8, b.z), '#ffffff', 10);
-      useRun.setState({ dismissed: null });
+      teleported = true;
     }
   }
 
@@ -111,12 +117,21 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   }
   if (resolve(b, PLAYER_R, w.colliders) && b.target) b.target = null;
 
-  // 4. Jump.
-  if (input.jump && b.y <= 0.001) b.vy = 7.5;
+  // Measured speed (not the wanted speed): used to push props and shake trees.
+  b.vx = teleported ? 0 : (b.x - ox) / dt;
+  b.vz = teleported ? 0 : (b.z - oz) / dt;
+
+  // 4. Jump and fall. The "ground" is 0, or the top of a crate/barrel/log you stand on.
+  const ground = groundUnder(w, b);
+  b.ground = ground;
+  if (input.jump && b.y <= ground + 0.001) b.vy = 7.5;
   input.jump = false;
   b.vy -= GRAVITY * dt;
-  b.y = Math.max(0, b.y + b.vy * dt);
-  if (b.y === 0) b.vy = Math.max(0, b.vy);
+  b.y += b.vy * dt;
+  if (b.y <= ground) {
+    b.y = ground;
+    b.vy = Math.max(0, b.vy);
+  }
 
   // 5. Walk-cycle animation: legs and arms swing, body bobs.
   const p = w.player;
@@ -129,14 +144,14 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   p.arms[1].rotation.x += (swing - p.arms[1].rotation.x) * 0.4;
   p.body.position.y = moving ? Math.abs(Math.cos(b.walk)) * 0.12 : Math.sin(time * 2) * 0.025;
   p.body.rotation.x += ((moving ? (running ? 0.18 : 0.08) : 0) - p.body.rotation.x) * 0.2;
-  if (b.y > 0) {
+  if (b.y > ground + 0.02) {
     // arms up in the air while jumping
     p.arms[0].rotation.x = p.arms[1].rotation.x = Math.PI * 0.85;
   }
   p.root.position.set(b.x, b.y, b.z);
   p.root.rotation.y = b.ry;
-  p.blob.position.set(b.x, 0.16, b.z);
-  p.blob.scale.setScalar(1 - Math.min(0.5, b.y * 0.2));
+  p.blob.position.set(b.x, ground + 0.16, b.z);
+  p.blob.scale.setScalar(1 - Math.min(0.5, (b.y - ground) * 0.2));
 
   live.player.x = b.x;
   live.player.z = b.z;
@@ -144,75 +159,224 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   return moving;
 }
 
-// Pushable props: the player shoves them, they slide with friction, bump each other.
+// ---------------------------------------------------------------------------
+// Props (physics). Simple version: each prop is a Rapier body. We work out
+// where each one is (its centre, how high its top is, which way a barrel or log
+// points), and if the player overlaps it we give it a shove. Then the physics
+// engine moves everything, and props that fell in the sea come back home.
+// ---------------------------------------------------------------------------
+const _q = new THREE.Quaternion();
+const _ax = new THREE.Vector3();
+const _ay = new THREE.Vector3();
+const _az = new THREE.Vector3();
+
+// Shape facts for one prop right now: centre, top, bottom, and (for cylinders)
+// the 2 end points of its axis on the ground plane.
+function propShape(e) {
+  const p = e.body.translation();
+  const q = e.body.rotation();
+  _q.set(q.x, q.y, q.z, q.w);
+  const info = { x: p.x, y: p.y, z: p.z, top: p.y, bottom: p.y, seg: null, r: e.r, stand: 0 };
+  if (e.shape.ball) {
+    info.top = p.y + e.shape.ball;
+    info.bottom = p.y - e.shape.ball;
+  } else if (e.shape.box) {
+    const [hx, hy, hz] = e.shape.box;
+    _ax.set(1, 0, 0).applyQuaternion(_q);
+    _ay.set(0, 1, 0).applyQuaternion(_q);
+    _az.set(0, 0, 1).applyQuaternion(_q);
+    const up = Math.abs(_ax.y) * hx + Math.abs(_ay.y) * hy + Math.abs(_az.y) * hz;
+    info.top = p.y + up;
+    info.bottom = p.y - up;
+    info.stand = Math.min(hx, hz) * 1.05; // you can stand on it within this radius
+  } else {
+    const [hh, r] = e.shape.cyl;
+    _ay.set(0, 1, 0).applyQuaternion(_q);
+    const flat = Math.sqrt(Math.max(0, 1 - _ay.y * _ay.y));
+    const up = Math.abs(_ay.y) * hh + flat * r;
+    info.top = p.y + up;
+    info.bottom = p.y - up;
+    // the axis as a line on the ground (short when standing up, long when lying down)
+    info.seg = [p.x - _ay.x * hh, p.z - _ay.z * hh, p.x + _ay.x * hh, p.z + _ay.z * hh];
+    info.stand = r * 0.9;
+  }
+  return info;
+}
+
+// Closest point on the prop's footprint to (x, z), and how far away it is.
+function closest(info, x, z) {
+  if (!info.seg) return { cx: info.x, cz: info.z, d: Math.hypot(x - info.x, z - info.z) };
+  const [ax, az, bx, bz] = info.seg;
+  const dx = bx - ax;
+  const dz = bz - az;
+  const L = dx * dx + dz * dz;
+  const t = L < 1e-6 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+  const cx = ax + dx * t;
+  const cz = az + dz * t;
+  return { cx, cz, d: Math.hypot(x - cx, z - cz) };
+}
+
+// How high is the floor under the player? 0, or the top of a prop they are on.
+function groundUnder(w, b) {
+  let g = 0;
+  for (const e of w.props) {
+    if (!e.shape.box && !e.shape.cyl) continue; // no standing on beach balls
+    const info = propShape(e);
+    if (b.y < info.top - 0.3) continue; // below the top: that's a push, not a step
+    if (closest(info, b.x, b.z).d < info.stand) g = Math.max(g, info.top);
+  }
+  return g;
+}
+
+// How much of the shove happens above the centre (makes things tip over).
+const TIP = { crate: 0.35, barrel: 0.85, log: 0.25, ball: 0 };
+
 export function stepProps(w, dt) {
   const b = w.body;
-  for (const o of w.props) {
-    const pos = o.mesh.position;
-    // player push
-    const dx = pos.x - b.x;
-    const dz = pos.z - b.z;
-    const d = Math.hypot(dx, dz);
-    const min = o.r + PLAYER_R;
-    if (d < min && d > 1e-4 && b.y < 0.8) {
-      const push = (min - d) / dt / o.mass;
-      o.vx += (dx / d) * push * 0.6;
-      o.vz += (dz / d) * push * 0.6;
-      pos.x = b.x + (dx / d) * min;
-      pos.z = b.z + (dz / d) * min;
+  const speed = Math.hypot(b.vx, b.vz);
+  for (const e of w.props) {
+    const info = propShape(e);
+    if (b.y >= info.top - 0.3) continue; // standing on it / jumping over it
+    if (b.y + 1.6 < info.bottom) continue; // it's above our head
+    const { cx, cz, d } = closest(info, b.x, b.z);
+    const pen = info.r + PLAYER_R - d; // how deep we overlap
+    if (pen <= 0 || d < 1e-4) continue;
+    const nx = (cx - b.x) / d; // from the player towards the prop
+    const nz = (cz - b.z) / d;
+    // In the air (jumping onto it): the prop acts like a wall, so you slide up
+    // its side and land on top instead of shoving it away. Balls still get kicked.
+    if (b.y > b.ground + 0.05 && e.kind !== 'ball') {
+      b.x -= nx * pen;
+      b.z -= nz * pen;
+      continue;
     }
-    pos.x += o.vx * dt;
-    pos.z += o.vz * dt;
-    const fr = o.kind === 'ball' ? 0.985 : 0.9; // balls roll on, crates stop
-    o.vx *= fr;
-    o.vz *= fr;
-    // bounce off colliders / island edge
-    const before = { x: pos.x, z: pos.z };
-    const edge = resolve(pos, o.r, w.colliders);
-    if (edge || before.x !== pos.x || before.z !== pos.z) {
-      const nx = pos.x - before.x;
-      const nz = pos.z - before.z;
-      const nl = Math.hypot(nx, nz) || 1;
-      const vn = (o.vx * nx + o.vz * nz) / nl;
-      if (vn < 0) {
-        o.vx -= 1.7 * vn * (nx / nl);
-        o.vz -= 1.7 * vn * (nz / nl);
-      }
+    const v = e.body.linvel();
+    const closing = b.vx * nx + b.vz * nz - (v.x * nx + v.z * nz);
+    const dv = Math.min(14, Math.max(0, closing) + pen * 8); // speed change we want along n
+    const J = e.mass * dv * 0.8;
+    // where we hit it: around waist height, pulled towards the centre for stable things
+    const hitY = THREE.MathUtils.clamp(b.y + 0.9, info.bottom + 0.05, info.top - 0.05);
+    const py = info.y + (hitY - info.y) * (TIP[e.kind] ?? 0.3);
+    // running into a ball kicks it up into the air
+    const lift = e.kind === 'ball' && speed > 7 && closing > 3 ? e.mass * 4 : 0;
+    e.body.applyImpulseAtPoint({ x: nx * J, y: lift, z: nz * J }, { x: cx - nx * info.r, y: py, z: cz - nz * info.r }, true);
+    // heavy things push back: the player only gets part of the way in
+    const share = e.mass / (e.mass + PLAYER_MASS);
+    b.x -= nx * pen * share;
+    b.z -= nz * pen * share;
+  }
+  resolve(b, PLAYER_R, w.colliders);
+
+  w.physics.step(dt);
+
+  // Props that fell in the sea (or got stuck on the beach) come back home.
+  for (const e of w.props) {
+    const p = e.body.translation();
+    if (p.y < -0.9 && !e.splashed) {
+      e.splashed = true;
+      w.fx.puff(new THREE.Vector3(p.x, -1.1, p.z), '#bfeaff', 10, 0.8);
     }
-    const v = Math.hypot(o.vx, o.vz);
-    if (o.kind === 'ball' && o.mesh.userData.spinner) {
-      const s = o.mesh.userData.spinner;
-      s.rotation.x += o.vz * dt * 2.4;
-      s.rotation.z -= o.vx * dt * 2.4;
-    } else if (v > 0.05) {
-      o.mesh.rotation.y += v * dt * 0.4;
+    const off = Math.hypot(p.x, p.z) > ISLAND.walk + 1;
+    e.lost = off ? e.lost + dt : 0;
+    if (p.y < -3 || e.lost > 4) {
+      w.physics.reset(e);
+      e.splashed = false;
+      w.fx.puff(new THREE.Vector3(e.home.p.x, e.home.p.y + 0.4, e.home.p.z), '#ffffff', 10);
     }
   }
-  // props vs props (simple equal-share separation)
-  for (let i = 0; i < w.props.length; i++) {
-    for (let j = i + 1; j < w.props.length; j++) {
-      const a = w.props[i];
-      const c = w.props[j];
-      const dx = c.mesh.position.x - a.mesh.position.x;
-      const dz = c.mesh.position.z - a.mesh.position.z;
-      const d = Math.hypot(dx, dz);
-      const min = a.r + c.r;
-      if (d < min && d > 1e-4) {
-        const push = (min - d) / 2;
-        const nx = dx / d;
-        const nz = dz / d;
-        a.mesh.position.x -= nx * push;
-        a.mesh.position.z -= nz * push;
-        c.mesh.position.x += nx * push;
-        c.mesh.position.z += nz * push;
-        const rel = (c.vx - a.vx) * nx + (c.vz - a.vz) * nz;
-        if (rel < 0) {
-          a.vx += rel * nx * 0.9;
-          a.vz += rel * nz * 0.9;
-          c.vx -= rel * nx * 0.9;
-          c.vz -= rel * nz * 0.9;
-        }
+}
+
+// ---------------------------------------------------------------------------
+// Trees and bushes wobble. Simple version: each one has a "tilt" that acts like
+// a spring: a bump pushes it over, the spring pulls it back, it overshoots a
+// bit and settles. A gentle breeze keeps them alive when nobody touches them.
+// ---------------------------------------------------------------------------
+const _tilt = new THREE.Quaternion();
+const _yaw = new THREE.Quaternion();
+const _axis = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function stepNature(w, dt, time) {
+  const b = w.body;
+  const speed = Math.hypot(b.vx, b.vz);
+  const fast = w.props.filter((e) => {
+    const v = e.body.linvel();
+    return v.x * v.x + v.z * v.z > 4; // only props moving faster than 2 m/s can shake a tree
+  });
+  for (const s of w.island.sway) {
+    const bush = s.kind === 'bush';
+    s.cool = Math.max(0, s.cool - dt);
+    let hit = 0;
+
+    // 1. The player.
+    const dx = s.x - b.x;
+    const dz = s.z - b.z;
+    const d = Math.hypot(dx, dz) || 1e-4;
+    const touching = d < s.r + PLAYER_R + (bush ? 0 : 0.12) && b.y < s.top;
+    if (touching) {
+      if (bush) {
+        // walking through a bush bends it along your path
+        s.vx += b.vx * dt * 2.2;
+        s.vz += b.vz * dt * 2.2;
+        hit = speed * 0.4;
+      } else if (!s.touch) {
+        // bumping a trunk: a single knock, harder when running
+        const k = 0.05 + speed * 0.035;
+        s.vx += (dx / d) * k * 3;
+        s.vz += (dz / d) * k * 3;
+        hit = speed;
       }
+    }
+    s.touch = touching;
+
+    // 2. Flying props (a kicked ball, a rolling barrel).
+    for (const e of fast) {
+      const p = e.body.translation();
+      const ex = s.x - p.x;
+      const ez = s.z - p.z;
+      const ed = Math.hypot(ex, ez) || 1e-4;
+      if (ed < s.r + e.r + 0.15 && p.y < s.top) {
+        const v = e.body.linvel();
+        const into = (v.x * ex + v.z * ez) / ed;
+        if (into > 1.5 && !s.hitBy?.has(e)) {
+          const k = Math.min(0.6, into * Math.sqrt(e.mass) * 0.03);
+          s.vx += (ex / ed) * k * 3;
+          s.vz += (ez / ed) * k * 3;
+          hit = Math.max(hit, into * 1.2);
+          (s.hitBy ??= new Set()).add(e);
+        }
+      } else s.hitBy?.delete(e);
+    }
+
+    // 3. Leaves fall from a good knock.
+    if (hit > 3 && s.cool === 0 && s.leaf) {
+      w.fx.leaves(new THREE.Vector3(s.x, s.top * 0.8, s.z), s.leaf, bush ? 4 : Math.min(14, 4 + hit * 1.2), bush ? 0.6 : 1.4);
+      s.cool = 1.2;
+    }
+
+    // 4. Spring back (stiffer and quicker for bushes), clamp, breeze.
+    const K = bush ? 80 : 42;
+    const C = bush ? 9 : 3.4;
+    s.vx += (-K * s.tx - C * s.vx) * dt;
+    s.vz += (-K * s.tz - C * s.vz) * dt;
+    s.tx += s.vx * dt;
+    s.tz += s.vz * dt;
+    const max = bush ? 0.45 : 0.3;
+    const m = Math.hypot(s.tx, s.tz);
+    if (m > max) {
+      s.tx *= max / m;
+      s.tz *= max / m;
+    }
+    const breeze = bush ? 0 : Math.sin(time * 1.1 + s.phase) * 0.012 + Math.sin(time * 2.7 + s.phase * 2) * 0.004;
+    const tx = s.tx + breeze;
+    const tz = s.tz + breeze * 0.5;
+    const ang = Math.hypot(tx, tz);
+    _yaw.setFromAxisAngle(UP, s.yaw);
+    if (ang < 1e-5) s.g.quaternion.copy(_yaw);
+    else {
+      _axis.set(tz / ang, 0, -tx / ang); // tilt the top towards (tx, tz)
+      _tilt.setFromAxisAngle(_axis, ang);
+      s.g.quaternion.copy(_tilt).multiply(_yaw);
     }
   }
 }
@@ -366,9 +530,9 @@ export function animateStations(w, time, dt) {
     c.userData.pulse -= dt;
     c.scale.setScalar(1 + Math.max(0, c.userData.pulse) * 0.8);
   }
-  w.island.clouds.forEach((cl, i) => {
-    cl.position.x += dt * (0.25 + i * 0.05);
-    if (cl.position.x > 40) cl.position.x = -40;
+  w.island.clouds.forEach((cl) => {
+    cl.position.x += dt * cl.userData.speed;
+    if (cl.position.x > 75) cl.position.x = -75;
   });
 }
 
@@ -408,6 +572,13 @@ export function stepCamera(w, camera, dt, portrait) {
     camLook.copy(look);
     camInit = true;
   }
+  // The sun (and its shadow box) follows the player, snapped to a 2 m grid
+  // so the shadows don't shimmer while walking.
+  const sx = Math.round(b.x / 2) * 2;
+  const sz = Math.round(b.z / 2) * 2;
+  w.sun.position.set(sx - 8, 30, sz + 20);
+  w.sun.target.position.set(sx, 0, sz);
+
   const k = 1 - Math.exp(-dt * 4); // frame-rate independent smoothing
   camPos.lerp(wantPos, k);
   camLook.lerp(look, k);

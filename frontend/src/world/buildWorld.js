@@ -1,12 +1,15 @@
 // Puts the whole world together once: sky, lights, island, stations, player,
-// props and the effects system. Returns plain references the game loop uses.
+// physics props and the effects system. Returns plain references the game loop uses.
 import * as THREE from 'three';
 import { canvasTex, resetSeed } from './toolkit.js';
 import { buildIsland } from './island.js';
 import { buildStations } from './stations.js';
 import { buildPlayer } from './player.js';
 import { buildProps } from './props.js';
+import { createPhysics } from './physics.js';
 import { createEffects } from './effects.js';
+
+export const SHADOW_HALF = 30; // the sun's shadow box is 60 x 60 m and follows the player
 
 export function buildWorld({ lite }) {
   resetSeed(7);
@@ -24,24 +27,28 @@ export function buildWorld({ lite }) {
   });
 
   // Lights: a sky/ground fill + one sun that casts the shadows.
+  // The island is too big for one sharp shadow map, so the sun (and its shadow
+  // box) moves with the player; see stepCamera() in systems.js.
   root.add(new THREE.HemisphereLight('#ffffff', '#8fc97a', 1.3));
   const sun = new THREE.DirectionalLight('#fff4e0', 2.6);
   sun.position.set(-8, 30, 20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
+  Object.assign(sun.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 90 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
-  root.add(sun);
+  root.add(sun, sun.target);
 
   const island = buildIsland(root, colliders, lite);
   const stations = buildStations(root, colliders);
   const player = buildPlayer(root);
-  const props = buildProps(root);
+  const physics = createPhysics(colliders); // after island + stations: every solid circle is known
+  const props = buildProps(root, physics);
   const fx = createEffects(root);
 
   // Player physics state (kept apart from the mesh so it is easy to reason about).
-  const body = { x: -3.5, z: 4.5, y: 0, vy: 0, vx: 0, vz: 0, ry: 0.6, target: null, walk: 0 }; // plaza, facing the camera
+  // vx/vz are measured each frame (used to push props and shake trees).
+  const body = { x: -3.5, z: 4.5, y: 0, vy: 0, vx: 0, vz: 0, ry: 0.6, target: null, walk: 0, ground: 0 }; // plaza, facing the camera
 
-  return { root, sky, sun, colliders, island, stations, player, props, fx, body };
+  return { root, sky, sun, colliders, island, stations, player, physics, props, fx, body };
 }

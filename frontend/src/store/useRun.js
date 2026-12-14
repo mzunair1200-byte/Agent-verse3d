@@ -98,8 +98,7 @@ export const useRun = create((set, get) => ({
   link: null, // live-mode connection status
   started: false, // start screen dismissed
   near: null, // agent whose yard the player is standing in
-  dialog: null, // agent whose dialog is open
-  dismissed: null, // dialog the player closed (stays closed until they leave)
+  dialog: null, // agent whose dialog is open (only after the player asks to talk)
   report: false, // report modal open
   ...freshRun(),
 
@@ -154,18 +153,18 @@ export const useRun = create((set, get) => ({
   // Fountain version goes up each time a handoff lands (new keys in shared state).
   bumpState: () => set((s) => ({ version: s.version + 1, keys: s.keys + 1 })),
 
-  // Proximity: walking into an agent's yard opens its dialog.
+  // Proximity: walking into an agent's yard only remembers who is near, which shows
+  // the "Talk to ..." prompt. The dialog opens when the player asks (E or tap).
+  // Leaving the yard (or walking straight into another one) closes it.
   setNear: (id) => {
-    const s = get();
-    if (id === s.near) return;
-    if (!id) set({ near: null, dialog: null, dismissed: null });
-    else set({ near: id, dialog: s.dismissed === id ? null : id });
+    if (id === get().near) return;
+    set({ near: id, dialog: null });
   },
   openDialog: () => {
     const s = get();
-    if (s.near) set({ dialog: s.near, dismissed: null });
+    if (s.near) set({ dialog: s.near });
   },
-  closeDialog: () => set((s) => ({ dialog: null, dismissed: s.dialog ?? s.dismissed })),
+  closeDialog: () => set({ dialog: null }),
   clearToast: () => set({ toast: null }),
   showReport: (open) => set({ report: open }),
 }));

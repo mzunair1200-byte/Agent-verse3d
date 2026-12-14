@@ -24,10 +24,10 @@ A handoff is a paper plane flying between buildings; an error sets the lab on fi
 
 | id | Name | Building | Colour | Position (x, z) |
 |---|---|---|---|---|
-| planner | Planner | War Room (tower, kanban board) | #8b5cf6 | (0, -13) |
-| researcher | Researcher | Library (giant books, telescope) | #06b6d4 | (-13, 0) |
-| analyst | Analyst | Lab (chart screen, beakers; catches fire on error) | #f59e0b | (13, 0) |
-| writer | Writer | Cottage (giant pencil, mailbox, paper pile) | #3b82f6 | (0, 13) |
+| planner | Planner | War Room (tower, kanban board) | #8b5cf6 | (0, -20) |
+| researcher | Researcher | Library (giant books, telescope) | #06b6d4 | (-20, 0) |
+| analyst | Analyst | Lab (chart screen, beakers; catches fire on error) | #f59e0b | (20, 0) |
+| writer | Writer | Cottage (giant pencil, mailbox, paper pile) | #3b82f6 | (0, 20) |
 
 The fountain in the centre is the **shared LangGraph state**. Its version goes up each time a handoff lands.
 All agent data lives in `frontend/src/data/agents.js`. To add an agent, start there.
@@ -35,8 +35,14 @@ All agent data lives in `frontend/src/data/agents.js`. To add an agent, start th
 ## Stack
 
 React 19 + Vite 8, three.js 0.187 through React Three Fiber 9 and drei 10, zustand 5 for state.
-No physics library: movement, collisions and pushable props are simple circle maths in `systems.js`.
-All 3D models are currently code-built primitives (toon shading + inverted-hull outlines).
+Physics: **Rapier** (`@dimforge/rapier3d-compat`, WebAssembly, lazy-loaded as its own chunk before the app renders).
+Props (crates, balls, barrels, logs) are real Rapier bodies; every static collider circle becomes a solid pillar.
+The player is NOT a Rapier body: player movement and static collisions are circle maths in `systems.js`, and
+the player shoves props with impulses (heavy props push back). You can jump onto crates/barrels/logs.
+Trees and bushes are not physics bodies: they wobble on a spring when bumped (`stepNature`) and drop leaves.
+Island size lives in `world/layout.js` (grass radius 34, walk radius 32.8, named prop/scenery SPOTS).
+All 3D models are currently code-built (toon shading + inverted-hull outlines). Nature uses lumpy
+merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw calls; grass and flowers are instanced.
 **Blender only** for real models later. Never suggest Unity or Unreal.
 
 ## Run it
@@ -62,7 +68,7 @@ mockRun.js (timed events)  ─┐
                             ├─> store/useRun.js  applyEvent()  -> agents' status, feed, stats
 socket.js (?ws= live)      ─┘          │
                                        └─> bus.emit(type, ev) -> one-off effects (planes, puffs, confetti)
-world/Game.jsx useFrame loop: tick(dt) -> stepPlayer -> stepProps -> stepZones -> animateStations -> fx.update -> stepCamera
+world/Game.jsx useFrame loop: tick(dt) -> stepPlayer -> stepProps (push + physics step) -> stepNature -> stepZones -> animateStations -> fx.update -> stepCamera (also moves the sun/shadow box with the player)
 React HUD (ui/*) subscribes to small slices of the store.
 ```
 
@@ -92,13 +98,16 @@ frontend/
     store/useRun.js       zustand store (run, phase, agents, feed, stats, near/dialog, report)
     input/input.js        shared input object, keyboard hook, IS_TOUCH
     world/toolkit.js      toon material M(), add() with outline, seeded rnd, canvasTex, toWorld
-    world/island.js       sea, beach, plaza, fountain crystal, paths, lamps, signpost, trees, rocks, clouds, dock
+    world/layout.js       island size constants + SPOTS (reserved places for props, pond, dock, picnic)
+    world/island.js       sea, beach, plaza, fountain, paths, lamps, benches, signpost, pond, scattered nature, grass/flowers, clouds, dock
+    world/nature.js       builders: oak, pine, palm, bush, rock, stump, mushrooms, bench
+    world/physics.js      Rapier setup: ground, static pillars, addBody(), fixed 60 Hz step, reset()
     world/stations.js     4 buildings + robot NPCs + fx refs (orbiting books, fire/smoke/siren, pencil...)
     world/player.js       the explorer character (leg/arm pivots for walk cycle)
-    world/props.js        pushable crates, beach balls, barrels
-    world/effects.js      paper plane (handoff), puff, tap ring, confetti
+    world/props.js        physics props: crate pyramids, beach balls, barrels, logs
+    world/effects.js      paper plane (handoff), puff, tap ring, confetti, falling leaves
     world/buildWorld.js   assembles everything: sky, lights, colliders, player body (spawn -3.5, 4.5)
-    world/systems.js      per-frame systems: player, props, zones, station animation, follow camera
+    world/systems.js      per-frame systems: player, props (push/stand/respawn), nature sway, zones, station animation, follow camera
     world/Game.jsx        R3F bridge: useFrame loop, bus subscriptions, pointer tap/pinch/wheel, Html labels
     ui/Hud.jsx            quest card, minimap + pause, event feed (desktop), error toast, done banner, talk prompt, hotbar
     ui/Dialog.jsx         RPG-style agent dialog (typewriter line, tool in hand, recent log)
@@ -114,7 +123,7 @@ docs/EVENTS.md            the event contract for the backend
 Desktop: WASD/arrows walk, Shift run, Space jump, E talk, Esc leave, 1-4 fast travel, P pause,
 R restart (when idle/done), click the ground to walk, mouse wheel to zoom.
 Phone: joystick, tap the ground to walk, jump button, tap a hotbar slot to fast travel, pinch to zoom.
-Walking onto the fountain (or "Start now") starts the mock run. Walking into a yard (4.4 m from the robot) opens that agent's dialog.
+Walking onto the fountain (or "Start now") starts the mock run. Walking into a yard (4.4 m from the robot) shows a "Talk to ..." prompt; the dialog opens only when the player presses E or taps it.
 
 ## Event contract (summary; full version in docs/EVENTS.md)
 

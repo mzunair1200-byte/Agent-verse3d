@@ -177,9 +177,62 @@ export function createEffects(root) {
     });
   }
 
+  // Leaves shaken out of a tree: little flat leaves that flutter down,
+  // rest on the grass for a moment, then disappear.
+  const leafGeo = new THREE.CircleGeometry(0.1, 5);
+  leafGeo.scale(1, 0.55, 1);
+  function leaves(at, color, n = 8, spread = 1.4) {
+    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true });
+    const inst = new THREE.InstancedMesh(leafGeo, mat, n);
+    const P = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * spread;
+      P.push({
+        p: new THREE.Vector3(at.x + Math.cos(a) * r, at.y + (Math.random() - 0.3) * spread, at.z + Math.sin(a) * r),
+        v: new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 1.5, (Math.random() - 0.5) * 1.5),
+        r: new THREE.Euler(Math.random() * 6, Math.random() * 6, 0),
+        w: 3 + Math.random() * 5,
+        ph: Math.random() * 6,
+      });
+    }
+    root.add(inst);
+    const dummy = new THREE.Object3D();
+    let life = 0;
+    live.push({
+      update(dt) {
+        life += dt;
+        P.forEach((q, i) => {
+          if (q.p.y > 0.03) {
+            q.v.y = Math.max(-1.3, q.v.y - 6 * dt); // leaves fall slowly…
+            q.p.x += (q.v.x + Math.sin(life * q.w + q.ph) * 0.9) * dt; // …and swing side to side
+            q.p.z += (q.v.z + Math.cos(life * q.w * 0.8 + q.ph) * 0.6) * dt;
+            q.p.y += q.v.y * dt;
+            q.r.x += q.w * dt;
+            q.r.z += q.w * 0.6 * dt;
+          } else {
+            q.p.y = 0.03;
+            q.r.set(-Math.PI / 2, 0, q.r.z); // lie flat on the grass
+          }
+          dummy.position.copy(q.p);
+          dummy.rotation.copy(q.r);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        mat.opacity = Math.min(1, (6 - life) / 1.5);
+        if (life > 6) {
+          root.remove(inst);
+          return false;
+        }
+        return true;
+      },
+    });
+  }
+
   function update(dt) {
     for (let i = live.length - 1; i >= 0; i--) if (!live[i].update(dt)) live.splice(i, 1);
   }
 
-  return { plane, puff, tapRing, confetti, update, live };
+  return { plane, puff, tapRing, confetti, leaves, update, live };
 }

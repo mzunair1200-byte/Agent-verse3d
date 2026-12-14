@@ -27,14 +27,14 @@ export default function StartScreen() {
           {IS_TOUCH ? (
             <>
               <li><b>Joystick</b> to walk, or <b>tap</b> the ground</li>
-              <li>Walk into a yard to <b>talk</b> to that agent</li>
+              <li>Walk up to an agent, then tap <b>Talk</b></li>
               <li>Tap an agent in the bottom bar to <b>fast travel</b></li>
               <li>Pinch to zoom</li>
             </>
           ) : (
             <>
               <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</li>
-              <li>Walk into a yard to talk · <kbd>E</kbd> talk · <kbd>Esc</kbd> leave</li>
+              <li>Walk up to an agent · <kbd>E</kbd> talk · <kbd>Esc</kbd> leave</li>
               <li><kbd>1</kbd>–<kbd>4</kbd> fast travel · <kbd>P</kbd> pause · click ground to walk</li>
             </>
           )}

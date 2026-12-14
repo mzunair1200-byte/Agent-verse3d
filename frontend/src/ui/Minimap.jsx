@@ -6,7 +6,9 @@ import { AGENTS, AGENT_IDS } from '../data/agents.js';
 import { live, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 
-const R = 22; // island radius in world units
+import { ISLAND, SPOTS } from '../world/layout.js';
+
+const R = ISLAND.grass; // island radius in world units
 // Camera looks along (-0.32, -0.72) on the ground; rotate that to screen-up.
 const VIEW_TURN = Math.atan2(0.32, 0.72);
 
@@ -42,6 +44,10 @@ export default function Minimap() {
       ctx.fillStyle = '#efe4cc';
       ctx.beginPath();
       ctx.arc(c, c, 5.4 * s, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#4fb3dc'; // the pond
+      ctx.beginPath();
+      ctx.arc(c + SPOTS.pond[0] * s, c + SPOTS.pond[1] * s, 3 * s, 0, 7);
       ctx.fill();
       for (const id of AGENT_IDS) {
         const [x, z] = AGENTS[id].pos;
