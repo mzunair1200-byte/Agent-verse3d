@@ -8,8 +8,10 @@ import Dialog from './ui/Dialog.jsx';
 import Joystick from './ui/Joystick.jsx';
 import StartScreen from './ui/StartScreen.jsx';
 import ReportModal from './ui/ReportModal.jsx';
+import AuthModal from './ui/AuthModal.jsx';
+import { useAuth } from './auth/useAuth.js';
 import { IS_TOUCH, useKeyboard } from './input/input.js';
-import { connectLive, liveUrlFromQuery } from './events/socket.js';
+import { goLive, leaveLive, liveUrlFromQuery } from './events/socket.js';
 
 export default function App() {
   useKeyboard();
@@ -17,10 +19,18 @@ export default function App() {
   // if the frame rate drops, and raises it again when there is headroom.
   const [dpr, setDpr] = useState(IS_TOUCH ? 1.25 : 1.75);
 
-  // ?ws=ws://localhost:8000/ws/run → live mode (real backend events).
+  // On load: check the saved login, then, if the URL has ?ws=..., go live
+  // (goLive asks for a login first when nobody is logged in).
   useEffect(() => {
-    const url = liveUrlFromQuery();
-    return url ? connectLive(url) : undefined;
+    let cancelled = false;
+    useAuth.getState().restore().then(() => {
+      const url = liveUrlFromQuery();
+      if (url && !cancelled) goLive(url);
+    });
+    return () => {
+      cancelled = true;
+      leaveLive();
+    };
   }, []);
 
   return (
@@ -42,6 +52,7 @@ export default function App() {
       <Dialog />
       {IS_TOUCH && <Joystick />}
       <ReportModal />
+      <AuthModal />
       <StartScreen />
     </div>
   );

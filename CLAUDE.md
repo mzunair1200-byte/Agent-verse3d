@@ -10,8 +10,9 @@ Team: Muhammad Zunair (FA24BSE059) and Muhammad Sultan Abbas (FA24BSE013).
 
 AgentVerse 3D is a **task-agnostic multi-agent platform** you can watch as a game.
 
-- **Backend (not built yet):** FastAPI + LangGraph + Groq. It runs a multi-agent
-  workflow and streams every agent step as a small JSON event over a WebSocket.
+- **Backend (in `backend/`, accounts only so far):** FastAPI + SQLite. Sign up / log in (bcrypt password
+  hashes, JWT tokens) and a login-protected `/ws/run` WebSocket placeholder. The multi-agent part
+  (LangGraph + Groq streaming every agent step as a JSON event over that socket) is not built yet.
 - **Frontend (built, in `frontend/`):** a cartoon 3D island, a "playground" in the
   spirit of Bruno Simon's site, but with our own look (no car, no copied scenes).
   You walk a character around the island. Each agent lives in its own building.
@@ -48,6 +49,12 @@ merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw call
 ## Run it
 
 ```bash
+# backend (first time: py -3.13 -m venv .venv && .venv\Scripts\pip install -r requirements-dev.txt)
+cd backend
+.venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
+.venv\Scripts\python -m pytest -q                                                    # 13 auth tests
+
+# frontend
 cd frontend
 npm install
 npm run dev          # http://localhost:5173 (also on your LAN, so you can open it on a phone)
@@ -55,6 +62,7 @@ npm run build        # production build to frontend/dist (base './', works from 
 ```
 
 URL options:
+- `?api=http://host:8000`: backend address (default: same host as the page, port 8000; or VITE_API_URL).
 - `?ws=ws://localhost:8000/ws/run`: live mode. Events come from the backend instead of the mock run.
 - `?debug`: exposes `window.__av = { useRun, input, world }` for tests and the browser console.
 
@@ -79,6 +87,16 @@ React HUD (ui/*) subscribes to small slices of the store.
   published for the minimap without React renders. `IS_TOUCH` switches on the phone UI.
 - **World** (`world/`): imperative three.js builders, added to the R3F scene once in `Game.jsx`.
 - **HUD** (`ui/`): HTML on top of the canvas, sticker style (3px ink border, hard `0 5px 0` shadow).
+
+## Auth (login only gates live mode)
+
+The demo (mock run) is open to everyone. **Live mode needs an account**: "Go live" (quest card) or a `?ws=`
+link opens the Log in / Sign up window first, then connects. Token: JWT in localStorage (`av_token`), sent as
+`/ws/run?token=...` (browsers can't set WebSocket headers). The backend closes with code **4401** on a
+bad/expired token; the frontend logs out and asks again. Endpoints: `POST /auth/signup`, `POST /auth/login`
+(username or email), `GET /auth/me` (Bearer). Protect new routes with `Depends(get_current_user)`.
+Secrets: `backend/.secret_key` is generated on first run (gitignored); settings in `backend/.env` (see `.env.example`).
+The game ignores keyboard input while you type in a form (`input.js`).
 
 ## File map
 
@@ -119,6 +137,18 @@ frontend/
     ui/StartScreen.jsx    title screen with controls
     ui/ReportModal.jsx    report.md viewer (tiny built-in markdown renderer)
 docs/EVENTS.md            the event contract for the backend
+backend/
+  app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
+  app/config.py           settings from env / backend/.env; secret key auto-generated to .secret_key
+  app/db.py, models.py    SQLAlchemy + SQLite, User table
+  app/schemas.py          request/response models (validation)
+  app/security.py         bcrypt hashing, JWT create/verify
+  app/deps.py             get_current_user (Bearer), user_from_token
+  app/routers/auth.py     /auth/signup, /auth/login, /auth/me
+  app/routers/live.py     /ws/run (token required; placeholder until the agent runner exists)
+  tests/                  pytest suite (uses a throwaway DB)
+frontend/src/auth/        api.js (fetch + token storage), useAuth.js (zustand login state)
+frontend/src/ui/AuthModal.jsx  log in / sign up window
 ```
 
 ## Controls
@@ -147,7 +177,8 @@ Done:
   was interrupted before it finished, so re-check those on a real phone.
 
 Next ideas (not started):
-1. FastAPI backend: LangGraph graph with these 4 agents + Groq, a `/ws/run` WebSocket that emits the events above.
+1. Agent runner in the backend: LangGraph graph with these 4 agents + Groq, streaming the events above
+   through the existing login-protected `/ws/run` socket.
 2. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
    actions (idle, walk, thinking, error, celebrate) played with drei `useAnimations`.
 3. Sound (footsteps, plane whoosh, error siren), a light/dark or day/night toggle, run history and replay.

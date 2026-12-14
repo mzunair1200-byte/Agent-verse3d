@@ -2,11 +2,14 @@
 import { useRun } from '../store/useRun.js';
 import { IS_TOUCH } from '../input/input.js';
 import { AGENTS, AGENT_IDS } from '../data/agents.js';
+import { useAuth } from '../auth/useAuth.js';
 
 export default function StartScreen() {
   const started = useRun((s) => s.started);
   const play = useRun((s) => s.play);
   const mode = useRun((s) => s.mode);
+  const user = useAuth((s) => s.user);
+  const openAuth = useAuth((s) => s.openAuth);
   if (started) return null;
   return (
     <div className="start">
@@ -44,6 +47,17 @@ export default function StartScreen() {
         </button>
         <small className="note">
           {mode === 'live' ? 'Live mode: events come from your backend.' : 'Demo mode: plays a recorded run (mock events).'}
+        </small>
+        <small className="note account">
+          {user ? (
+            <>Signed in as <b>{user.username}</b>: live mode is unlocked.</>
+          ) : (
+            <>
+              Live mode needs an account.{' '}
+              <button className="link" onClick={() => openAuth('login')}>Log in</button> or{' '}
+              <button className="link" onClick={() => openAuth('signup')}>sign up</button>
+            </>
+          )}
         </small>
       </div>
     </div>

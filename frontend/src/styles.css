@@ -459,3 +459,27 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ---------- account / live mode ---------- */
+.live-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 2px dashed #d9d3ea; }
+.btn.live { background: #bbf7d0; }
+.who { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; min-width: 0; }
+.who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+.link { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--brand); text-decoration: underline; cursor: pointer; }
+.note.account { margin-top: 6px; }
+
+.auth { position: relative; width: min(380px, 100%); padding: 18px 20px 16px; display: grid; gap: 12px; animation: popCard 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.auth .close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; }
+.auth-tabs { display: flex; gap: 6px; margin-right: 40px; }
+.auth-tabs button { flex: 1; appearance: none; border: var(--edge); border-radius: 12px; background: #fff; font: inherit; font-weight: 700; padding: 7px 0; cursor: pointer; color: var(--ink); }
+.auth-tabs button.on { background: #ffcf3f; box-shadow: 0 3px 0 var(--ink); }
+.auth-reason { margin: 0; padding: 8px 10px; background: #f5f2fc; border: 2px solid var(--ink); border-radius: 12px; font-size: 13px; font-weight: 700; }
+.auth label { display: grid; gap: 4px; font-size: 13px; font-weight: 800; }
+.auth input { font: inherit; font-weight: 600; font-size: 16px; padding: 9px 12px; border: var(--edge); border-radius: 12px; background: #fff; color: var(--ink); outline: none; }
+.auth input:focus { box-shadow: 0 0 0 3px #c7d2fe; }
+.auth small { color: var(--muted); font-weight: 700; }
+.auth-error { margin: 0; padding: 8px 10px; background: #fecaca; border: 2px solid var(--ink); border-radius: 12px; color: #7f1d1d; font-size: 13px; font-weight: 800; }
+.auth-go { width: 100%; }
+.auth-go:disabled { opacity: 0.6; cursor: wait; }
+.auth-switch { margin: 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.auth-switch button { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--brand); text-decoration: underline; cursor: pointer; }

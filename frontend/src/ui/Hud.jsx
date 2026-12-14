@@ -7,6 +7,8 @@ import { describe } from '../events/schema.js';
 import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import Minimap from './Minimap.jsx';
+import { useAuth } from '../auth/useAuth.js';
+import { goLive, leaveLive } from '../events/socket.js';
 
 export default function Hud() {
   const started = useRun((s) => s.started);
@@ -61,6 +63,43 @@ function QuestCard() {
       {mode === 'mock' && phase === 'idle' && (
         <button className="btn primary small" onClick={startRun}>
           ▶ Start now
+        </button>
+      )}
+      <LiveRow />
+    </div>
+  );
+}
+
+// Live mode switch + who is logged in. Live mode needs an account; the demo doesn't.
+function LiveRow() {
+  const mode = useRun((s) => s.mode);
+  const user = useAuth((s) => s.user);
+  const { openAuth, logout } = useAuth.getState();
+  const signOut = () => {
+    if (useRun.getState().mode === 'live') leaveLive();
+    logout();
+  };
+  return (
+    <div className="live-row">
+      {mode === 'live' ? (
+        <button className="btn small" onClick={leaveLive}>
+          ⏹ Back to demo
+        </button>
+      ) : (
+        <button className="btn small live" onClick={() => goLive()} title={user ? 'Watch your real backend run' : 'Log in to use live mode'}>
+          {user ? '● Go live' : '🔒 Go live'}
+        </button>
+      )}
+      {user ? (
+        <span className="who">
+          <b>{user.username}</b>
+          <button className="link" onClick={signOut}>
+            Log out
+          </button>
+        </span>
+      ) : (
+        <button className="link" onClick={() => openAuth('login')}>
+          Log in
         </button>
       )}
     </div>
