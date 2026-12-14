@@ -1,0 +1,194 @@
+// The bridge between React and the 3D world.
+//
+// Simple version: build the world once, then every frame (useFrame) advance
+// the run clock and call each system. Events from the store arrive through the
+// bus and trigger one-off effects (paper planes, puffs, confetti).
+// Labels floating over buildings are normal HTML (drei <Html>), so they stay crisp.
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import * as THREE from 'three';
+import { AGENTS, AGENT_IDS } from '../data/agents.js';
+import { bus } from '../events/bus.js';
+import { input, IS_TOUCH } from '../input/input.js';
+import { useRun } from '../store/useRun.js';
+import { buildWorld } from './buildWorld.js';
+import { stepPlayer, stepProps, stepZones, animateStations, stepCamera } from './systems.js';
+
+const MARK = { idle: 'z', waiting: 'zZ', thinking: '•••', tool: '⚙', done: '✓', error: '!' };
+
+export default function Game() {
+  const { scene, camera, gl, size } = useThree();
+  const world = useMemo(() => buildWorld({ lite: IS_TOUCH }), []);
+  const clock = useRef(0);
+  const camTarget = useRef(new THREE.Vector3());
+  if (window.__av) window.__av.world = world; // ?debug handle for tests
+
+  // Mount the world + sky + fog.
+  useEffect(() => {
+    scene.add(world.root);
+    scene.background = world.sky;
+    scene.fog = new THREE.Fog('#d9eefb', 55, 120);
+    return () => scene.remove(world.root);
+  }, [scene, world]);
+
+  // Portrait phones get a wider lens so the island fits.
+  const portrait = size.height > size.width;
+  useEffect(() => {
+    camera.fov = portrait ? 52 : 42;
+    camera.updateProjectionMatrix();
+  }, [camera, portrait]);
+
+  // Event effects. Each subscription returns its own "unsubscribe".
+  useEffect(() => {
+    const { stations, fx, island } = world;
+    const offs = [
+      bus.on('handoff', (ev) => {
+        const a = stations[ev.from];
+        const b = stations[ev.to];
+        if (!a || !b) return;
+        fx.puff(a.npcPos.clone().setY(2.4), '#ffffff', 8, 0.7);
+        fx.plane(a.npcPos, b.npcPos, ev.payload?.file ?? 'work', AGENTS[ev.from].color, (at) => {
+          fx.puff(at, '#ffffff', 12);
+          useRun.getState().bumpState();
+          island.crystal.userData.pulse = 0.6;
+        });
+      }),
+      bus.on('error', (ev) => {
+        const st = stations[ev.agent];
+        if (st) fx.puff(st.npcPos.clone().setY(2.6), '#ef4444', 16, 1.4);
+      }),
+      bus.on('agent_done', (ev) => {
+        const st = stations[ev.agent];
+        if (st) fx.puff(st.npcPos.clone().setY(3.2), '#fde047', 10, 0.8);
+      }),
+      bus.on('run_done', () => {
+        fx.confetti(new THREE.Vector3(0, 0, 0), IS_TOUCH);
+        fx.confetti(new THREE.Vector3(world.body.x, 0, world.body.z), true);
+      }),
+    ];
+    return () => offs.forEach((off) => off());
+  }, [world]);
+
+  // Pointer: tap/click the ground to walk there; wheel or pinch to zoom.
+  useEffect(() => {
+    const el = gl.domElement;
+    const ray = new THREE.Raycaster();
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const pointers = new Map();
+    let down = null;
+    let pinch = null;
+    const onDown = (e) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      if (pointers.size === 2) {
+        const [p, q] = [...pointers.values()];
+        pinch = { d: Math.hypot(p.x - q.x, p.y - q.y), z: input.zoom };
+        down = null;
+      }
+    };
+    const onMove = (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size === 2) {
+        const [p, q] = [...pointers.values()];
+        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        input.zoom = THREE.MathUtils.clamp(pinch.z * (pinch.d / d), 0.6, 1.5);
+      }
+    };
+    const onUp = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (!down || !useRun.getState().started) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      if (moved < 12 && performance.now() - down.t < 400) {
+        const r = el.getBoundingClientRect();
+        const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const hit = new THREE.Vector3();
+        if (ray.ray.intersectPlane(ground, hit) && Math.hypot(hit.x, hit.z) < 21.5) {
+          input.tap = { x: hit.x, z: hit.z };
+          world.fx.tapRing(hit);
+        }
+      }
+      down = null;
+    };
+    const onWheel = (e) => {
+      e.preventDefault();
+      input.zoom = THREE.MathUtils.clamp(input.zoom * (1 + Math.sign(e.deltaY) * 0.08), 0.6, 1.5);
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [gl, camera, world]);
+
+  // The game loop.
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 1 / 20); // a hiccup never teleports anyone
+    clock.current += dt;
+    const t = clock.current;
+    useRun.getState().tick(dt);
+    if (useRun.getState().started) stepPlayer(world, dt, camera, camTarget.current, t);
+    stepProps(world, dt);
+    stepZones(world);
+    animateStations(world, t, dt);
+    world.fx.update(dt);
+    camTarget.current.copy(stepCamera(world, camera, dt, portrait));
+  });
+
+  return (
+    <>
+      {AGENT_IDS.map((id) => (
+        <StationLabels key={id} id={id} station={world.stations[id]} />
+      ))}
+      <Html position={[0, 4.6, 0]} center zIndexRange={[5, 0]} className="no-pe">
+        <FountainTag />
+      </Html>
+    </>
+  );
+}
+
+// Name plate over the building + status marker over the robot.
+function StationLabels({ id, station }) {
+  const a = AGENTS[id];
+  const status = useRun((s) => s.agents[id].status);
+  const near = useRun((s) => s.near === id);
+  return (
+    <>
+      <Html position={station.labelPos} center zIndexRange={[5, 0]} className="no-pe">
+        <div className={`place ${near ? 'hide' : ''}`} style={{ '--c': a.color }}>
+          <b>{a.place}</b>
+          <span>{a.name}</span>
+        </div>
+      </Html>
+      <Html position={station.markerPos} center zIndexRange={[5, 0]} className="no-pe">
+        <div className={`marker ${status}`} style={{ '--c': a.color }}>
+          {MARK[status]}
+        </div>
+      </Html>
+    </>
+  );
+}
+
+// Little tag over the fountain: shared-state version, or "start here".
+function FountainTag() {
+  const version = useRun((s) => s.version);
+  const keys = useRun((s) => s.keys);
+  const phase = useRun((s) => s.phase);
+  const mode = useRun((s) => s.mode);
+  if (mode === 'mock' && phase === 'idle') return <div className="fountain go">▶ Step in to start</div>;
+  return (
+    <div className="fountain">
+      <b>Shared state</b> v{version} · {keys} keys
+    </div>
+  );
+}

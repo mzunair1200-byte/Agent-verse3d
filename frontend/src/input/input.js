@@ -1,0 +1,54 @@
+// Shared input state. Keyboard, touch joystick and taps all write here;
+// the game loop reads it every frame. A plain object (not React state)
+// because it changes 60 times a second and nothing needs to re-render.
+import { useEffect } from 'react';
+import { AGENT_IDS } from '../data/agents.js';
+import { useRun } from '../store/useRun.js';
+
+export const input = {
+  keys: new Set(), // keys held down, lower-case
+  joy: { x: 0, y: 0, active: false }, // touch joystick, -1..1 (y = forward)
+  jump: false, // one-shot
+  tap: null, // {x, z} ground point to walk to
+  travel: null, // agent id to fast-travel to (one-shot)
+  zoom: 1, // camera distance multiplier
+};
+
+// Values the 3D loop publishes for the HUD (minimap) without React renders.
+export const live = { player: { x: -3.5, z: 4.5, ry: 0.6 } };
+
+// Phones and tablets: a coarse pointer, or a touch screen on a small display.
+export const IS_TOUCH =
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(pointer: coarse)').matches || ('ontouchstart' in window && window.innerWidth < 1024));
+
+export function useKeyboard() {
+  useEffect(() => {
+    const down = (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      const s = useRun.getState();
+      if (!s.started) {
+        if (k === 'enter' || k === ' ') s.play();
+        return;
+      }
+      input.keys.add(k);
+      if (k === ' ') input.jump = true;
+      if (k === 'e') s.openDialog();
+      if (k === 'escape') (s.report ? s.showReport(false) : s.closeDialog());
+      if (k === 'p') s.togglePause();
+      if (k === 'r' && (s.phase === 'done' || s.phase === 'idle')) s.startRun();
+      if (['1', '2', '3', '4'].includes(k)) input.travel = AGENT_IDS[Number(k) - 1];
+    };
+    const up = (e) => input.keys.delete(e.key.toLowerCase());
+    const clear = () => input.keys.clear();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', clear);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clear);
+    };
+  }, []);
+}
