@@ -1,35 +1,53 @@
 // The island: sea, sand, grass, the central plaza with its fountain
-// (= the shared LangGraph state), stone paths, lamps, trees, rocks, clouds.
-// Every solid thing registers a circle in `colliders` so the player bumps into it.
+// (= the shared LangGraph state), stone paths, lamps, benches, a pond, a dock,
+// and lots of nature (trees, palms, bushes, rocks, flowers, grass tufts).
+//
+// Every solid thing registers a circle in `colliders` so the player bumps into it
+// (physics.js turns the same circles into solid pillars for the props).
+// Trees and bushes also go into `sway`: systems.js makes them wobble when hit.
 import * as THREE from 'three';
 import { AGENTS } from '../data/agents.js';
-import { add, M, rnd, canvasTex, gradient, FONT, INK } from './toolkit.js';
+import { add, addOrganic, lumpy, merge, placed, M, rnd, canvasTex, gradient, FONT, INK } from './toolkit.js';
+import { ISLAND, PLAZA_R, SPOTS } from './layout.js';
+import { oak, pine, palm, bush, rock, stump, mushrooms, bench } from './nature.js';
 
 export function buildIsland(root, colliders, lite) {
   const solid = (x, z, r) => colliders.push({ x, z, r });
+  const occluders = []; // tall scenery the camera may hide when it blocks the view
+  const sway = []; // trees/bushes that wobble: see stepNature() in systems.js
 
   // --- sea, foam rings, sand, grass, plaza -------------------------------
-  add(root, new THREE.CircleGeometry(160, 48), '#6ec3e6', { rx: -Math.PI / 2, y: -1.3, cast: false });
-  for (const [r, o] of [[24.6, 0.9], [26.2, 0.45], [28.2, 0.2]]) {
+  add(root, new THREE.CircleGeometry(260, 64), '#6ec3e6', { rx: -Math.PI / 2, y: -1.3, cast: false });
+  for (const [dr, o] of [[0, 0.9], [1.8, 0.45], [4.2, 0.2]]) {
+    const r = ISLAND.foam + dr;
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(r, r + 0.35, 96),
+      new THREE.RingGeometry(r, r + 0.4, 128),
       new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -1.25;
     root.add(ring);
   }
-  add(root, new THREE.CylinderGeometry(24, 24.6, 1.2, 64), '#f3d9a0', { y: -1.0 });
-  add(root, new THREE.CylinderGeometry(22.4, 23.2, 1.0, 64), '#7cc95e', { y: -0.5 });
-  add(root, new THREE.CylinderGeometry(5.4, 5.4, 0.12, 48), '#efe4cc', { y: 0.06 });
-  add(root, new THREE.TorusGeometry(5.4, 0.12, 6, 48), '#d6c6a6', { rx: Math.PI / 2, y: 0.1 });
+  add(root, new THREE.CylinderGeometry(ISLAND.sand, ISLAND.sand + 0.6, 1.2, 96), '#f3d9a0', { y: -1.0 });
+  add(root, new THREE.CylinderGeometry(ISLAND.grass, ISLAND.grass + 0.8, 1.0, 96), '#7cc95e', { y: -0.5 });
+  add(root, new THREE.CylinderGeometry(PLAZA_R, PLAZA_R, 0.12, 48), '#efe4cc', { y: 0.06 });
+  add(root, new THREE.TorusGeometry(PLAZA_R, 0.12, 6, 48), '#d6c6a6', { rx: Math.PI / 2, y: 0.1 });
+
+  // A few darker/lighter grass patches so the lawn isn't one flat colour.
+  for (let i = 0; i < (lite ? 10 : 18); i++) {
+    const a = rnd() * 6.28;
+    const r = 8 + rnd() * 22;
+    add(root, new THREE.CircleGeometry(2 + rnd() * 3, 20), rnd() < 0.5 ? '#74c257' : '#86d066', {
+      x: Math.cos(a) * r, y: 0.012, z: Math.sin(a) * r, rx: -Math.PI / 2, cast: false,
+    });
+  }
 
   // --- stepping-stone paths + lamp posts to each station ----------------
-  const props = []; // scenery the camera may hide when it blocks the view
-  for (const a of Object.values(AGENTS)) {
+  const agents = Object.values(AGENTS);
+  for (const a of agents) {
+    const dist = Math.hypot(a.pos[0], a.pos[1]);
     const ang = Math.atan2(a.pos[0], a.pos[1]);
-    for (let i = 0; i < 9; i++) {
-      const d = 5.6 + i * 0.8;
+    for (let d = PLAZA_R + 0.3; d < dist - 4.6; d += 0.8) {
       add(root, new THREE.CylinderGeometry(0.55 + rnd() * 0.15, 0.6, 0.1, 7), '#e9dcc0', {
         x: Math.sin(ang) * d + (rnd() - 0.5) * 0.5,
         y: 0.05,
@@ -40,25 +58,28 @@ export function buildIsland(root, colliders, lite) {
     }
     const px = Math.cos(ang) * 1.6;
     const pz = -Math.sin(ang) * 1.6;
-    for (const sgn of [1, -1]) {
-      const g = new THREE.Group();
-      g.position.set(Math.sin(ang) * 8.2 + px * sgn, 0, Math.cos(ang) * 8.2 + pz * sgn);
-      add(g, new THREE.CylinderGeometry(0.08, 0.1, 2.4, 8), '#3f3a52', { y: 1.2 });
-      add(g, new THREE.SphereGeometry(0.26, 12, 10), '#fff3b0', { y: 2.5, emissive: '#ffd76a' });
-      add(g, new THREE.ConeGeometry(0.34, 0.3, 6), '#3f3a52', { y: 2.78 });
-      root.add(g);
-      props.push(g);
-      solid(g.position.x, g.position.z, 0.2);
+    for (const d of [8.6, 13.2]) {
+      for (const sgn of [1, -1]) {
+        const g = new THREE.Group();
+        g.position.set(Math.sin(ang) * d + px * sgn, 0, Math.cos(ang) * d + pz * sgn);
+        add(g, new THREE.CylinderGeometry(0.08, 0.1, 2.4, 8), '#3f3a52', { y: 1.2 });
+        add(g, new THREE.CylinderGeometry(0.16, 0.18, 0.2, 8), '#3f3a52', { y: 0.1 });
+        add(g, new THREE.SphereGeometry(0.26, 12, 10), '#fff3b0', { y: 2.5, emissive: '#ffd76a' });
+        add(g, new THREE.ConeGeometry(0.34, 0.3, 6), '#3f3a52', { y: 2.78 });
+        root.add(g);
+        occluders.push(g);
+        solid(g.position.x, g.position.z, 0.2);
+      }
     }
   }
 
   // --- fountain = shared state ------------------------------------------
   const f = new THREE.Group();
   root.add(f);
-  add(f, new THREE.CylinderGeometry(2.3, 2.5, 0.7, 24), '#d9d2c3', { y: 0.35, outline: 0.03 });
-  add(f, new THREE.CylinderGeometry(2.0, 2.0, 0.1, 24), '#5ec2ea', { y: 0.68, cast: false });
-  add(f, new THREE.CylinderGeometry(0.35, 0.5, 1.6, 10), '#d9d2c3', { y: 1.3 });
-  add(f, new THREE.CylinderGeometry(1.0, 0.7, 0.25, 16), '#d9d2c3', { y: 2.1 });
+  add(f, new THREE.CylinderGeometry(2.3, 2.5, 0.7, 32), '#d9d2c3', { y: 0.35, outline: 0.03 });
+  add(f, new THREE.CylinderGeometry(2.0, 2.0, 0.1, 32), '#5ec2ea', { y: 0.68, cast: false });
+  add(f, new THREE.CylinderGeometry(0.35, 0.5, 1.6, 12), '#d9d2c3', { y: 1.3 });
+  add(f, new THREE.CylinderGeometry(1.0, 0.7, 0.25, 20), '#d9d2c3', { y: 2.1 });
   const crystal = add(f, new THREE.OctahedronGeometry(0.6), '#818cf8', {
     y: 3.2,
     mat: M('#818cf8', '#6366f1', true),
@@ -69,6 +90,17 @@ export function buildIsland(root, colliders, lite) {
     add(f, new THREE.SphereGeometry(0.13, 8, 6), '#bfeaff', { x: Math.cos(a) * 1.2, y: 1.6 - (i % 2) * 0.3, z: Math.sin(a) * 1.2, cast: false });
   }
   solid(0, 0, 2.6);
+
+  // --- benches around the plaza, between the paths -----------------------
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    const x = Math.sin(a) * 7.4;
+    const z = Math.cos(a) * 7.4;
+    bench(root, x, z, a + Math.PI);
+    const side = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(0.6);
+    solid(x + side.x, z + side.z, 0.45);
+    solid(x - side.x, z - side.z, 0.45);
+  }
 
   // --- signpost pointing at each station --------------------------------
   const sp = new THREE.Group();
@@ -98,83 +130,215 @@ export function buildIsland(root, colliders, lite) {
     sp.add(board);
   });
 
+  // --- pond with lily pads ----------------------------------------------
+  {
+    const [x, z] = SPOTS.pond;
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    root.add(g);
+    add(g, lumpy(3, { detail: 3, amt: 0.08, freq: 2, squash: [1, 0.02, 0.85] }), '#4fb3dc', { y: 0.02, cast: false });
+    add(g, lumpy(3.3, { detail: 3, amt: 0.08, freq: 2, squash: [1, 0.015, 0.85] }), '#e9dcc0', { y: 0.0, cast: false });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + rnd() * 0.2;
+      const r = 0.25 + rnd() * 0.2;
+      addOrganic(g, lumpy(r, { detail: 1, amt: 0.2, squash: [1, 0.6, 1] }), rnd() < 0.5 ? '#b8b3c2' : '#a9a6b5', {
+        x: Math.cos(a) * 3.15, y: 0.05, z: Math.sin(a) * 3.15 * 0.85, hull: 0.03,
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = rnd() * 6.28;
+      const r = rnd() * 2;
+      add(g, new THREE.CircleGeometry(0.32 + rnd() * 0.15, 14, 0.4, 5.6), '#4f9e45', {
+        x: Math.cos(a) * r, y: 0.07, z: Math.sin(a) * r * 0.85, rx: -Math.PI / 2, rz: rnd() * 6, cast: false,
+      });
+    }
+    add(g, new THREE.SphereGeometry(0.1, 8, 6), '#ff9ecb', { x: 0.6, y: 0.12, z: -0.5, cast: false }); // a lotus
+    for (let i = 0; i < 6; i++) {
+      // cattails on the far bank
+      const cx = -2.4 + i * 0.25;
+      const cz = -1.6 - (i % 2) * 0.3;
+      add(g, new THREE.CylinderGeometry(0.025, 0.03, 1.3, 5), '#4f8a3d', { x: cx, y: 0.65, z: cz, rz: (rnd() - 0.5) * 0.2 });
+      add(g, new THREE.CapsuleGeometry(0.06, 0.22, 3, 6), '#7a4e32', { x: cx, y: 1.2, z: cz });
+    }
+    solid(x, z, 3.0);
+  }
+
   // --- nature -----------------------------------------------------------
-  const clear = (x, z) => {
+  const placed_ = []; // what is already standing: { x, z, r } (keeps things apart)
+  const segDist = (x, z, ax, az) => {
+    // distance from (x, z) to the path segment centre → (ax, az)
+    const t = Math.max(0, Math.min(1, (x * ax + z * az) / (ax * ax + az * az)));
+    return Math.hypot(x - ax * t, z - az * t);
+  };
+  const clear = (x, z, room, rMin, rMax) => {
     const r = Math.hypot(x, z);
-    if (r < 6.6 || r > 21.3) return false;
-    if ((Math.abs(x) < 2.6 || Math.abs(z) < 2.6) && r < 18.5) return false; // keep paths open
-    for (const a of Object.values(AGENTS)) if (Math.hypot(x - a.pos[0], z - a.pos[1]) < 6.8) return false;
-    if (Math.hypot(x - 8, z - 8) < 2.5 || Math.hypot(x + 7, z - 7) < 2.5) return false; // crate corners
+    if (r < rMin || r > rMax) return false;
+    for (const a of agents) {
+      if (Math.hypot(x - a.pos[0], z - a.pos[1]) < 6.8 + room) return false; // station yard
+      if (segDist(x, z, a.pos[0], a.pos[1]) < 2.2 + room) return false; // keep paths open
+    }
+    for (const [sx, sz, sr] of Object.values(SPOTS)) if (Math.hypot(x - sx, z - sz) < sr + room) return false;
+    if (Math.hypot(x - 3.6, z - 3) < 1.5) return false; // signpost
+    for (const p of placed_) if (Math.hypot(x - p.x, z - p.z) < p.r + room) return false;
     return true;
   };
-  const place = (n, fn) => {
+  // Drop `n` things at random free spots between radius rMin and rMax.
+  const scatter = (n, room, rMin, rMax, fn) => {
     let k = 0;
     let guard = 0;
-    while (k < n && guard++ < 4000) {
+    while (k < n && guard++ < n * 300) {
       const a = rnd() * 6.283;
-      const r = 7 + rnd() * 15;
+      const r = rMin + Math.sqrt(rnd()) * (rMax - rMin); // sqrt → even spread over the area
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      if (clear(x, z)) {
+      if (clear(x, z, room, rMin, rMax)) {
         fn(x, z);
+        placed_.push({ x, z, r: room });
         k += 1;
       }
     }
   };
-  const greens = ['#4caf50', '#5cbf5a', '#3f9e4a', '#6fcf5f'];
-  place(lite ? 16 : 22, (x, z) => {
-    const s = 0.8 + rnd() * 0.5;
-    const pine = rnd() < 0.35;
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.scale.setScalar(s);
-    g.rotation.y = rnd() * 6;
-    root.add(g);
-    add(g, new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6), '#8a5a3b', { y: 0.6, outline: 0.06 });
-    if (pine) {
-      for (let i = 0; i < 3; i++) add(g, new THREE.ConeGeometry(1.05 - i * 0.25, 1.2, 7), greens[i], { y: 1.4 + i * 0.6, outline: 0.04 });
-    } else {
-      add(g, new THREE.IcosahedronGeometry(1.0, 0), greens[(rnd() * 4) | 0], { y: 1.9, outline: 0.04 });
-      add(g, new THREE.IcosahedronGeometry(0.6, 0), greens[(rnd() * 4) | 0], { x: 0.55, y: 2.4, z: 0.2, outline: 0.05 });
-    }
-    props.push(g);
-    solid(x, z, 0.35 * s);
-  });
-  place(lite ? 12 : 18, (x, z) => {
-    const r = 0.35 + rnd() * 0.4;
-    props.push(add(root, new THREE.DodecahedronGeometry(r, 0), '#b9b4c4', { x, y: 0.15, z, s: [1, 0.65, 1], ry: rnd() * 3, outline: 0.06 }));
-    solid(x, z, r * 0.9);
-  });
-  place(lite ? 16 : 26, (x, z) => {
-    props.push(add(root, new THREE.IcosahedronGeometry(0.45 + rnd() * 0.25, 0), '#59b850', { x, y: 0.3, z, outline: 0.06 }));
-  });
-  place(lite ? 24 : 40, (x, z) => {
-    const cols = ['#ff7eb6', '#ffd23f', '#ffffff', '#b28dff'];
-    for (let i = 0; i < 4; i++) {
-      add(root, new THREE.SphereGeometry(0.1, 6, 5), cols[(rnd() * 4) | 0], {
-        x: x + (rnd() - 0.5) * 0.7, y: 0.18, z: z + (rnd() - 0.5) * 0.7, cast: false,
-      });
-    }
-  });
+  const swayable = (info) => {
+    const { group: g } = info;
+    sway.push({
+      g,
+      crown: info.crown,
+      x: g.position.x,
+      z: g.position.z,
+      r: info.kind === 'bush' ? 0.9 * g.scale.x : info.collider,
+      top: info.top,
+      leaf: info.leaf,
+      kind: info.kind,
+      yaw: g.rotation.y,
+      tx: 0, tz: 0, vx: 0, vz: 0, // tilt and tilt speed
+      cool: 0, // seconds until it can drop leaves again
+      phase: rnd() * 6,
+    });
+  };
+  const tree = (fn) => (x, z) => {
+    const info = fn(root, x, z, 0.85 + rnd() * 0.45);
+    if (info.kind === 'tree') info.group.rotation.y = info.group.rotation.y || rnd() * 6;
+    solid(x, z, info.collider);
+    occluders.push(info.group);
+    swayable(info);
+  };
 
-  // --- clouds + a little dock -------------------------------------------
+  scatter(lite ? 18 : 30, 2.4, 7.5, 30.5, tree(oak));
+  scatter(lite ? 12 : 20, 2.0, 9, 31, tree(pine));
+  scatter(lite ? 9 : 15, 2.2, 29.5, 32.3, tree(palm));
+  scatter(lite ? 18 : 30, 1.3, 7, 31.5, (x, z) => swayable(bush(root, x, z, 0.8 + rnd() * 0.5)));
+  scatter(lite ? 14 : 24, 1.4, 7, 32, (x, z) => {
+    const info = rock(root, x, z, 0.8 + rnd() * 0.6);
+    solid(x, z, info.collider);
+  });
+  scatter(lite ? 3 : 6, 1.4, 9, 30, (x, z) => solid(x, z, stump(root, x, z).collider));
+  scatter(lite ? 6 : 12, 0.8, 8, 31, (x, z) => mushrooms(root, x, z));
+
+  // Flowers and grass tufts: hundreds of them, so they are drawn as instances
+  // (one draw call for all of them) instead of one mesh each.
+  const freeGround = (x, z) => {
+    const r = Math.hypot(x, z);
+    if (r < PLAZA_R + 0.6 || r > ISLAND.grass - 0.6) return false;
+    for (const a of agents) {
+      if (Math.hypot(x - a.pos[0], z - a.pos[1]) < 5.2) return false;
+      if (segDist(x, z, a.pos[0], a.pos[1]) < 0.9) return false;
+    }
+    const [px, pz] = SPOTS.pond;
+    return Math.hypot(x - px, z - pz) > 3.5;
+  };
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  const instances = (geo, n, colorFn, matrixFn) => {
+    const mesh = new THREE.InstancedMesh(geo, M('#ffffff', null, true), n);
+    mesh.receiveShadow = true;
+    let k = 0;
+    let guard = 0;
+    while (k < n && guard++ < n * 20) {
+      const a = rnd() * 6.283;
+      const r = Math.sqrt(rnd()) * ISLAND.grass;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (!freeGround(x, z)) continue;
+      matrixFn(dummy, x, z);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(k, dummy.matrix);
+      mesh.setColorAt(k, col.set(colorFn(k)));
+      k += 1;
+    }
+    mesh.count = k;
+    root.add(mesh);
+    return mesh;
+  };
+  const tuft = merge([
+    placed(new THREE.ConeGeometry(0.05, 0.42, 4), { y: 0.21, rz: 0.15 }),
+    placed(new THREE.ConeGeometry(0.05, 0.34, 4), { x: 0.07, y: 0.17, rz: -0.35 }),
+    placed(new THREE.ConeGeometry(0.05, 0.3, 4), { x: -0.06, y: 0.15, z: 0.05, rx: 0.3, rz: 0.3 }),
+  ]);
+  const tufts = ['#5aae48', '#67bd52', '#4f9e42', '#73c75a'];
+  instances(tuft, lite ? 260 : 600, () => tufts[(rnd() * 4) | 0], (d, x, z) => {
+    d.position.set(x, 0, z);
+    d.rotation.set(0, rnd() * 6, 0);
+    d.scale.setScalar(0.8 + rnd() * 0.7);
+  });
+  // flowers: green stems + coloured heads that share the same positions
+  const flowerSpots = [];
+  for (let i = 0; i < (lite ? 120 : 260); i++) {
+    // flowers grow in little clumps
+    if (i % 5 === 0 || !flowerSpots.length) flowerSpots.push({ cx: (rnd() - 0.5) * 2 * ISLAND.grass, cz: (rnd() - 0.5) * 2 * ISLAND.grass, c: (rnd() * 5) | 0 });
+  }
+  const petals = ['#ff7eb6', '#ffd23f', '#ffffff', '#b28dff', '#ff8a5b'];
+  const stemGeo = placed(new THREE.CylinderGeometry(0.018, 0.022, 0.32, 4), { y: 0.16 });
+  const headGeo = merge([
+    placed(new THREE.SphereGeometry(0.09, 8, 4), { y: 0.33, s: [1, 0.45, 1] }),
+    placed(new THREE.SphereGeometry(0.04, 6, 4), { y: 0.37 }),
+  ]);
+  const flowerMatrices = [];
+  for (const spot of flowerSpots) {
+    for (let k = 0; k < 7; k++) {
+      const x = spot.cx + (rnd() - 0.5) * 1.6;
+      const z = spot.cz + (rnd() - 0.5) * 1.6;
+      if (!freeGround(x, z)) continue;
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6, (rnd() - 0.5) * 0.3);
+      dummy.scale.setScalar(0.8 + rnd() * 0.6);
+      dummy.updateMatrix();
+      flowerMatrices.push({ m: dummy.matrix.clone(), c: petals[spot.c] });
+    }
+  }
+  const stems = new THREE.InstancedMesh(stemGeo, M('#4f9e42'), flowerMatrices.length);
+  const heads = new THREE.InstancedMesh(headGeo, M('#ffffff', null, true), flowerMatrices.length);
+  flowerMatrices.forEach(({ m, c }, i) => {
+    stems.setMatrixAt(i, m);
+    heads.setMatrixAt(i, m);
+    heads.setColorAt(i, col.set(c));
+  });
+  root.add(stems, heads);
+
+  // --- clouds + a little dock with a boat ---------------------------------
   const clouds = [];
-  for (const [x, y, z, s] of [[-18, 13, -22, 1.4], [20, 15, -18, 1.1], [-26, 11, 8, 1.0], [8, 16, -30, 1.6], [28, 12, 14, 1.0]]) {
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + rnd() * 0.5;
+    const r = 34 + rnd() * 30;
     const c = new THREE.Group();
-    c.position.set(x, y, z);
-    c.scale.setScalar(s);
+    // high enough that the camera never flies through one, even zoomed all the way out
+    c.position.set(Math.cos(a) * r, 30 + rnd() * 8, Math.sin(a) * r);
+    c.userData.speed = 0.25 + rnd() * 0.3;
+    c.scale.setScalar(1.1 + rnd() * 0.9);
     root.add(c);
-    [[0, 0, 0, 1.4], [1.4, -0.2, 0.2, 1.0], [-1.3, -0.3, 0, 1.0], [0.5, 0.6, -0.3, 0.9]].forEach(([a, b, d, r]) =>
-      add(c, new THREE.IcosahedronGeometry(r, 1), '#ffffff', { x: a, y: b, z: d, cast: false }));
+    const puffs = [];
+    for (let k = 0; k < 5; k++) puffs.push(placed(lumpy(0.9 + rnd() * 0.6, { detail: 2, amt: 0.1 }), { x: (k - 2) * 1.0, y: rnd() * 0.5 - Math.abs(k - 2) * 0.25, z: (rnd() - 0.5) * 0.8 }));
+    add(c, merge(puffs), '#ffffff', { cast: false });
     clouds.push(c);
   }
   const dock = new THREE.Group();
-  dock.position.set(15.5, 0, 16.5);
-  dock.rotation.y = Math.PI / 4;
+  const [dx, dz] = SPOTS.dock;
+  dock.position.set(dx, 0, dz);
+  dock.rotation.y = Math.atan2(dx, dz);
   root.add(dock);
-  for (let i = 0; i < 6; i++) add(dock, new THREE.BoxGeometry(2.2, 0.15, 0.55), i % 2 ? '#a8754f' : '#b98458', { y: -0.05, z: 2 + i * 0.6, outline: 0.03 });
-  add(dock, new THREE.BoxGeometry(1.4, 0.6, 3.0), '#e85d5d', { x: 2.2, y: -0.9, z: 4.2, outline: 0.04 });
-  add(dock, new THREE.BoxGeometry(1.1, 0.12, 2.6), '#f7e7c6', { x: 2.2, y: -0.55, z: 4.2 });
+  for (let i = 0; i < 9; i++) add(dock, new THREE.BoxGeometry(2.2, 0.15, 0.55), i % 2 ? '#a8754f' : '#b98458', { y: -0.05, z: i * 0.6, outline: 0.03 });
+  for (const sx of [-1.05, 1.05]) for (const zz of [0.8, 3.2, 5.0]) add(dock, new THREE.CylinderGeometry(0.1, 0.1, 1.6, 6), '#7a4e32', { x: sx, y: -0.6, z: zz });
+  add(dock, new THREE.BoxGeometry(1.4, 0.6, 3.0), '#e85d5d', { x: 2.2, y: -0.9, z: 4.8, outline: 0.04 });
+  add(dock, new THREE.BoxGeometry(1.1, 0.12, 2.6), '#f7e7c6', { x: 2.2, y: -0.55, z: 4.8 });
 
-  return { crystal, props, clouds };
+  return { crystal, props: occluders, clouds, sway };
 }

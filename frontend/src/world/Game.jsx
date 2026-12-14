@@ -13,7 +13,8 @@ import { bus } from '../events/bus.js';
 import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { buildWorld } from './buildWorld.js';
-import { stepPlayer, stepProps, stepZones, animateStations, stepCamera } from './systems.js';
+import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
+import { ISLAND } from './layout.js';
 
 const MARK = { idle: 'z', waiting: 'zZ', thinking: '•••', tool: '⚙', done: '✓', error: '!' };
 
@@ -28,7 +29,7 @@ export default function Game() {
   useEffect(() => {
     scene.add(world.root);
     scene.background = world.sky;
-    scene.fog = new THREE.Fog('#d9eefb', 55, 120);
+    scene.fog = new THREE.Fog('#d9eefb', 75, 170);
     return () => scene.remove(world.root);
   }, [scene, world]);
 
@@ -106,7 +107,7 @@ export default function Game() {
         const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(ndc, camera);
         const hit = new THREE.Vector3();
-        if (ray.ray.intersectPlane(ground, hit) && Math.hypot(hit.x, hit.z) < 21.5) {
+        if (ray.ray.intersectPlane(ground, hit) && Math.hypot(hit.x, hit.z) < ISLAND.walk) {
           input.tap = { x: hit.x, z: hit.z };
           world.fx.tapRing(hit);
         }
@@ -139,6 +140,7 @@ export default function Game() {
     useRun.getState().tick(dt);
     if (useRun.getState().started) stepPlayer(world, dt, camera, camTarget.current, t);
     stepProps(world, dt);
+    stepNature(world, dt, t);
     stepZones(world);
     animateStations(world, t, dt);
     world.fx.update(dt);
