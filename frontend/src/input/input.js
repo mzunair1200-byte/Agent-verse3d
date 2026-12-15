@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { AGENT_IDS } from '../data/agents.js';
 import { useRun } from '../store/useRun.js';
+import { useSettings } from '../store/useSettings.js';
 
 export const input = {
   keys: new Set(), // keys held down, lower-case
@@ -11,6 +12,7 @@ export const input = {
   jump: false, // one-shot
   tap: null, // {x, z} ground point to walk to
   travel: null, // agent id to fast-travel to (one-shot)
+  respawn: false, // "I'm stuck": go back to the plaza (one-shot)
   zoom: 1, // camera distance multiplier
 };
 
@@ -33,6 +35,12 @@ export function useKeyboard() {
       if (!s.started) {
         if (k === 'enter' || k === ' ') s.play();
         return;
+      }
+      const opts = useSettings.getState();
+      if (k === 'h') return opts.toggleOptions();
+      if (opts.optionsOpen) {
+        if (k === 'escape') opts.closeOptions();
+        return; // the game ignores keys while the options panel is open
       }
       input.keys.add(k);
       if (k === ' ') input.jump = true;

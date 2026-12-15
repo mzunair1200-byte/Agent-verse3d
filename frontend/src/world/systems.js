@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { AGENT_IDS } from '../data/agents.js';
 import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
-import { ISLAND } from './layout.js';
+import { ISLAND, SPAWN } from './layout.js';
 import { animateRobot } from './robots.js';
 
 const ISLAND_R = ISLAND.walk; // you can walk up to the beach, not into the sea
@@ -102,6 +102,15 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
       w.fx.puff(new THREE.Vector3(b.x, 0.8, b.z), '#ffffff', 10);
       teleported = true;
     }
+  }
+
+  // 2b. "I'm stuck" (Options panel): back to the spawn point on the plaza.
+  if (input.respawn) {
+    input.respawn = false;
+    w.fx.puff(new THREE.Vector3(b.x, 0.8, b.z), '#ffffff', 10);
+    Object.assign(b, { x: SPAWN.x, z: SPAWN.z, y: 0, vy: 0, ry: SPAWN.ry, target: null });
+    w.fx.puff(new THREE.Vector3(b.x, 0.8, b.z), '#ffffff', 10);
+    teleported = true;
   }
 
   // 3. Move: analog stick gives partial speed; Shift (or full stick) runs.
@@ -351,7 +360,7 @@ export function stepNature(w, dt, time) {
 
     // 3. Leaves fall from a good knock.
     if (hit > 3 && s.cool === 0 && s.leaf) {
-      w.fx.leaves(new THREE.Vector3(s.x, s.top * 0.8, s.z), s.leaf, bush ? 4 : Math.min(14, 4 + hit * 1.2), bush ? 0.6 : 1.4);
+      if (!w.low) w.fx.leaves(new THREE.Vector3(s.x, s.top * 0.8, s.z), s.leaf, bush ? 4 : Math.min(14, 4 + hit * 1.2), bush ? 0.6 : 1.4);
       s.cool = 1.2;
     }
 

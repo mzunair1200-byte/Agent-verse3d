@@ -15,6 +15,7 @@ import { useRun } from '../store/useRun.js';
 import { buildWorld } from './buildWorld.js';
 import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
 import { ISLAND } from './layout.js';
+import { useSettings } from '../store/useSettings.js';
 
 const MARK = { idle: 'z', waiting: 'zZ', thinking: '•••', tool: '*', done: '✓', error: '!' };
 
@@ -32,6 +33,15 @@ export default function Game() {
     scene.fog = new THREE.Fog('#d9eefb', 75, 170);
     return () => scene.remove(world.root);
   }, [scene, world]);
+
+  // Quality setting (Options panel). Low: no sun shadows, no falling leaves,
+  // smaller confetti. three.js rebuilds the shaders by itself when the number
+  // of shadow-casting lights changes, so flipping castShadow is enough.
+  const quality = useSettings((s) => s.quality);
+  useEffect(() => {
+    world.low = quality === 'low';
+    world.sun.castShadow = !world.low;
+  }, [quality, world]);
 
   // Portrait phones get a wider lens so the island fits.
   const portrait = size.height > size.width;
@@ -64,7 +74,7 @@ export default function Game() {
         if (st) fx.puff(st.npcPos.clone().setY(3.2), '#fde047', 10, 0.8);
       }),
       bus.on('run_done', () => {
-        fx.confetti(new THREE.Vector3(0, 0, 0), IS_TOUCH);
+        fx.confetti(new THREE.Vector3(0, 0, 0), IS_TOUCH || world.low);
         fx.confetti(new THREE.Vector3(world.body.x, 0, world.body.z), true);
       }),
     ];
