@@ -41,7 +41,7 @@ export default function AuthModal() {
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && closeAuth()}>
       <form className="card auth" onSubmit={submit} aria-label={isSignup ? 'Sign up' : 'Log in'}>
         <button type="button" className="btn icon close" onClick={closeAuth} aria-label="Close">
-          ✕
+          X
         </button>
         <div className="auth-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={!isSignup} className={!isSignup ? 'on' : ''} onClick={() => switchMode('login')}>
@@ -51,7 +51,7 @@ export default function AuthModal() {
             Sign up
           </button>
         </div>
-        {reason && <p className="auth-reason">🔒 {reason}</p>}
+        {reason && <p className="auth-reason">{reason}</p>}
 
         {isSignup ? (
           <>

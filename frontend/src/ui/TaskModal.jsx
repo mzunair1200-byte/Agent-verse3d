@@ -32,10 +32,10 @@ export default function TaskModal() {
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && closeTask()}>
       <form className="card task-modal" onSubmit={submit} aria-label="Give the agents a task">
         <button type="button" className="btn icon close" onClick={closeTask} aria-label="Close">
-          ✕
+          X
         </button>
         <h2>What should the agents work on?</h2>
-        <p className="task-hint">Anything you could ask a small team: a comparison, a plan, an explanation, a short report.</p>
+        <p className="task-hint">Ask for anything: a plan, a comparison, an explanation or a short report.</p>
         <textarea
           ref={ref}
           value={text}
@@ -57,7 +57,7 @@ export default function TaskModal() {
           ))}
         </div>
         <button className="btn primary" disabled={!text.trim()}>
-          ▶ Run the agents
+          Run the agents
         </button>
       </form>
     </div>

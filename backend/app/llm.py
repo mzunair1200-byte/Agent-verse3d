@@ -21,7 +21,7 @@ _client: AsyncGroq | None = None
 def _get_client() -> AsyncGroq:
     global _client
     if not settings.groq_api_key:
-        raise LLMError("The backend has no GROQ_API_KEY yet. Add it to backend/.env and restart.")
+        raise LLMError("The backend has no GROQ_API_KEY. Add it to backend/.env and restart the backend.")
     if _client is None:
         _client = AsyncGroq(api_key=settings.groq_api_key, timeout=45.0, max_retries=1)
     return _client
@@ -32,8 +32,8 @@ def _friendly(e: Exception) -> LLMError:
     if "401" in text or "invalid api key" in text:
         return LLMError("Groq rejected the API key. Check GROQ_API_KEY in backend/.env.")
     if "429" in text or "rate limit" in text:
-        return LLMError("Groq rate limit reached. Wait a moment and try again.")
-    return LLMError("The language model is not reachable right now. Try again in a moment.")
+        return LLMError("Too many requests to Groq. Wait a bit and try again.")
+    return LLMError("Can't reach the AI right now. Try again soon.")
 
 
 async def complete(messages: list[dict], max_tokens: int = 1200) -> tuple[str, int]:
