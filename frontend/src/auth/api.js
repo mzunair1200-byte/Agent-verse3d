@@ -54,6 +54,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
   } catch {
     throw new ApiError(`Can't reach the backend at ${apiBase()}. Is it running?`, 0);
   }
+  if (res.status === 204) return null; // e.g. DELETE: nothing to read
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(readableError(data, res.status), res.status);
   return data;
@@ -63,4 +64,11 @@ export const authApi = {
   signup: (username, email, password) => request('/auth/signup', { method: 'POST', body: { username, email, password } }),
   login: (login, password) => request('/auth/login', { method: 'POST', body: { login, password } }),
   me: (token) => request('/auth/me', { token }),
+};
+
+// Run history (backend/app/routers/runs.py). Every call needs the login token.
+export const runsApi = {
+  list: (token) => request('/runs', { token }),
+  get: (token, id) => request(`/runs/${id}`, { token }),
+  remove: (token, id) => request(`/runs/${id}`, { method: 'DELETE', token }),
 };

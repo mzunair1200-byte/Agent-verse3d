@@ -24,7 +24,7 @@ There is also `/ws/chat?token=...` for chatting with one agent (see `backend/app
 
 | type | Extra fields | What the world does |
 |---|---|---|
-| `run_start` | none | All agents go to "waiting"; a new run begins |
+| `run_start` | optional `run_id` (its id in the user's run history, `GET /runs/{run_id}`) | All agents go to "waiting"; a new run begins |
 | `agent_start` | `agent`, `text` | Robot wakes up, starts "thinking" |
 | `thinking` | `agent`, `text` | Thinking pose, speech line updates |
 | `tool_call` | `agent`, `tool: {name, args}`, `text` | Station tool animation (books orbit, steam, pencil scribbles) |

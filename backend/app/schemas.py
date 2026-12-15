@@ -1,5 +1,5 @@
 """What the API accepts and returns (Pydantic checks every request for us)."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -36,3 +36,32 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class RunSummary(BaseModel):
+    """One row in the run history list (no report body, to keep the list small)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    task: str
+    status: str
+    tokens: int
+    seconds: float
+    created_at: datetime
+    finished_at: datetime | None
+    has_report: bool
+
+    @field_validator("created_at", "finished_at")
+    @classmethod
+    def as_utc(cls, v: datetime | None) -> datetime | None:
+        # SQLite forgets the time zone. Our times are always UTC, so say so; otherwise
+        # the browser would read "17:05" as local time and show the wrong hour.
+        return v.replace(tzinfo=timezone.utc) if v is not None and v.tzinfo is None else v
+
+
+class RunOut(RunSummary):
+    """A single run, with its report."""
+
+    report: str
+    error: str | None
