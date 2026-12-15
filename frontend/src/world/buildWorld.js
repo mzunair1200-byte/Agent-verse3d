@@ -8,6 +8,7 @@ import { buildPlayer } from './player.js';
 import { buildProps } from './props.js';
 import { createPhysics } from './physics.js';
 import { createEffects } from './effects.js';
+import { SPAWN } from './layout.js';
 
 export const SHADOW_HALF = 30; // the sun's shadow box is 60 x 60 m and follows the player
 
@@ -48,7 +49,7 @@ export function buildWorld({ lite }) {
 
   // Player physics state (kept apart from the mesh so it is easy to reason about).
   // vx/vz are measured each frame (used to push props and shake trees).
-  const body = { x: -3.5, z: 4.5, y: 0, vy: 0, vx: 0, vz: 0, ry: 0.6, target: null, walk: 0, ground: 0 }; // plaza, facing the camera
+  const body = { x: SPAWN.x, z: SPAWN.z, y: 0, vy: 0, vx: 0, vz: 0, ry: SPAWN.ry, target: null, walk: 0, ground: 0 };
 
   return { root, sky, sun, colliders, island, stations, player, physics, props, fx, body };
 }

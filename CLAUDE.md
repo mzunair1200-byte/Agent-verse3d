@@ -52,7 +52,7 @@ merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw call
 ## Run it
 
 ```bash
-# backend (first time: py -3.13 -m venv .venv && .venv\Scripts\pip install -r requirements-dev.txt,
+# backend (first time: py -3.13 -m venv .venv (3.14 also works) && .venv\Scripts\pip install -r requirements-dev.txt,
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
@@ -138,7 +138,10 @@ frontend/
     ui/Minimap.jsx        canvas minimap (rotated to match the camera)
     ui/Joystick.jsx       touch joystick + jump button
     ui/StartScreen.jsx    title screen with controls
-    ui/ReportModal.jsx    report.md viewer (tiny built-in markdown renderer)
+    ui/ReportModal.jsx    report.md viewer (built-in markdown: headings, lists, ---, tables, quotes, code, bold/italic/links)
+    ui/OptionsPanel.jsx   options and help: sound, quality, "I'm stuck" respawn, controls (Menu button or H)
+    ui/Controls.jsx       the controls list (start screen + options panel)
+    store/useSettings.js  player options (sound, quality; saved in localStorage) + optionsOpen
 docs/EVENTS.md            the event contract for the backend
 backend/
   app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
@@ -159,7 +162,7 @@ frontend/src/ui/AuthModal.jsx  log in / sign up window
 ## Controls
 
 Desktop: WASD/arrows walk, Shift run, Space jump, E talk, Esc leave, 1-4 fast travel,
-R restart (when idle/done), click the ground to walk, mouse wheel to zoom.
+R restart (when idle/done), H options and help, click the ground to walk, mouse wheel to zoom.
 Phone: joystick, tap the ground to walk, jump button, tap a hotbar slot to fast travel, pinch to zoom.
 Walking onto the fountain (or "Give a task") opens the task window. Walking into a yard (4.4 m from the robot) shows a "Talk to ..." prompt; the dialog opens only when the player presses E or taps it.
 
@@ -186,8 +189,12 @@ Done:
   Earlier versions were tested in headless Chromium on desktop and iPhone 13 portrait; re-check on a real phone.
 - Groq model: `llama-3.3-70b-versatile` was gone from our account, so the default is `openai/gpt-oss-120b`
   (a reasoning model: it spends part of max_tokens on thinking, so keep token limits generous).
+- Options and help panel (idea 1): Menu button / H. Sound flag is stored but nothing plays sound yet (idea 4).
+  Quality low = no sun shadows, no falling leaves, smaller confetti, dpr capped at 1 (phones default to low).
+  "I'm stuck" sets `input.respawn`; `stepPlayer` moves the player to `SPAWN` (`world/layout.js`).
+- Better reports (idea 2): the report renderer handles bold, italic, code, links (http/https only), lists, ---, quotes, code blocks.
 
-Next ideas (not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
+Next ideas (1 and 2 done, rest not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
 Suggested order (not decided yet): 1 and 2 first because they are small and useful, then the rest.
 1. Options and help panel: sound on/off, quality setting (low turns off some effects), an "I'm stuck" respawn
    button, and a controls list that can be opened any time (today controls show only on the start screen).

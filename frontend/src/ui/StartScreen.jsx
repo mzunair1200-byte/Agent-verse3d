@@ -1,6 +1,6 @@
 // Title screen shown over the island until you press Play.
 import { useRun } from '../store/useRun.js';
-import { IS_TOUCH } from '../input/input.js';
+import Controls from './Controls.jsx';
 import { AGENTS, AGENT_IDS } from '../data/agents.js';
 import { useAuth } from '../auth/useAuth.js';
 
@@ -25,22 +25,7 @@ export default function StartScreen() {
             </span>
           ))}
         </div>
-        <ul className="howto">
-          {IS_TOUCH ? (
-            <>
-              <li><b>Joystick</b> to walk, or <b>tap</b> the ground</li>
-              <li>Walk up to an agent, then tap <b>Talk</b></li>
-              <li>Tap an agent in the bottom bar to <b>fast travel</b></li>
-              <li>Pinch to zoom</li>
-            </>
-          ) : (
-            <>
-              <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</li>
-              <li>Walk up to an agent · <kbd>E</kbd> talk · <kbd>Esc</kbd> leave</li>
-              <li><kbd>1</kbd>–<kbd>4</kbd> fast travel · click ground to walk</li>
-            </>
-          )}
-        </ul>
+        <Controls />
         <button className="btn primary big" onClick={play}>
           Play
         </button>

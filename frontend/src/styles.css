@@ -411,6 +411,17 @@ kbd {
 .md table { border-collapse: collapse; margin: 6px 0; }
 .md th, .md td { border: 2px solid var(--ink); padding: 5px 14px; text-align: left; }
 .md th { background: #f5f2fc; }
+.md h4 { font-size: 16px; margin: 12px 0 2px; }
+.md p { margin: 6px 0; }
+.md ul, .md ol { margin: 6px 0; padding-left: 24px; }
+.md li { margin: 3px 0; }
+.md hr { border: 0; border-top: 2px dashed var(--ink); opacity: 0.35; margin: 16px 0; }
+.md code { font-family: 'JetBrains Mono', monospace; font-size: 13px; background: #f5f2fc; border-radius: 6px; padding: 1px 5px; }
+.md pre { background: #f5f2fc; border: 2px solid var(--ink); border-radius: 12px; padding: 10px 12px; overflow: auto; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { margin: 8px 0; padding: 6px 12px; border-left: 4px solid #8b5cf6; background: #f5f2fc; border-radius: 0 10px 10px 0; }
+.md a { color: #3b82f6; font-weight: 700; }
+.md .table-wrap { overflow-x: auto; }
 
 /* ---------- animations ---------- */
 @keyframes pop { from { transform: translate(-50%, -60%) scale(0.6); opacity: 0; } }
@@ -517,3 +528,16 @@ kbd {
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); background: #f5f2fc; border: 2px solid var(--ink); border-radius: 99px; padding: 4px 11px; cursor: pointer; text-align: left; }
 .chip:hover { background: #ffe9a8; }
+
+/* ---------- options and help panel ---------- */
+.menu-btn { background: #fff; }
+.options { width: min(460px, 100%); }
+.options-body { padding: 6px 18px 0; }
+.options-body h3 { margin: 16px 0 8px; font-size: 17px; }
+.opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 2px dashed rgba(43, 36, 64, 0.15); }
+.opt-row b { display: block; font-size: 16px; }
+.opt-row small { color: var(--muted); font-weight: 700; font-size: 12px; }
+.seg { display: flex; border: 2px solid var(--ink); border-radius: 11px; overflow: hidden; flex-shrink: 0; }
+.seg button { font: 700 13px 'Fredoka', 'Nunito', sans-serif; border: 0; padding: 6px 14px; background: #fff; color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 2px solid var(--ink); }
+.seg button.on { background: #ffcf3f; }

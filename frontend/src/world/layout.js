@@ -21,3 +21,6 @@ export const SPOTS = {
   dock: [24.5, 24.5, 4],
   picnic: [-11.5, 22.5, 3],
 };
+
+// Where the player starts (and where "I'm stuck" sends them): the plaza, facing the camera.
+export const SPAWN = { x: -3.5, z: 4.5, ry: 0.6 };

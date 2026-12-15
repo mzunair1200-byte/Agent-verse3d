@@ -10,6 +10,7 @@ import { useRun } from '../store/useRun.js';
 import Minimap from './Minimap.jsx';
 import { useAuth } from '../auth/useAuth.js';
 import { disconnectRun } from '../events/socket.js';
+import { useSettings } from '../store/useSettings.js';
 
 export default function Hud() {
   const started = useRun((s) => s.started);
@@ -90,6 +91,9 @@ function AccountRow() {
 function TopRight() {
   return (
     <div className="top-right">
+      <button className="btn small menu-btn" onClick={useSettings.getState().openOptions}>
+        Menu
+      </button>
       <Minimap />
     </div>
   );
