@@ -42,17 +42,17 @@ export default function StartScreen() {
           )}
         </ul>
         <button className="btn primary big" onClick={play}>
-          ▶ Play
+          Play
         </button>
         <small className="note">
-          Step on the fountain to give the four agents any task.
+          Step on the fountain to give the four agents a task.
         </small>
         <small className="note account">
           {user ? (
             <>Signed in as <b>{user.username}</b>: you can run agents and chat.</>
           ) : (
             <>
-              Running agents and chatting need an account.{' '}
+              You need an account to run agents and chat.{' '}
               <button className="link" onClick={() => openAuth('login')}>Log in</button> or{' '}
               <button className="link" onClick={() => openAuth('signup')}>sign up</button>
             </>

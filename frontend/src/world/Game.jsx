@@ -16,7 +16,7 @@ import { buildWorld } from './buildWorld.js';
 import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
 import { ISLAND } from './layout.js';
 
-const MARK = { idle: 'z', waiting: 'zZ', thinking: '•••', tool: '⚙', done: '✓', error: '!' };
+const MARK = { idle: 'z', waiting: 'zZ', thinking: '•••', tool: '*', done: '✓', error: '!' };
 
 export default function Game() {
   const { scene, camera, gl, size } = useThree();
@@ -185,7 +185,7 @@ function FountainTag() {
   const version = useRun((s) => s.version);
   const keys = useRun((s) => s.keys);
   const phase = useRun((s) => s.phase);
-  if (phase === 'idle') return <div className="fountain go">▶ Step in to give a task</div>;
+  if (phase === 'idle') return <div className="fountain go">Step in to give a task</div>;
   return (
     <div className="fountain">
       <b>Shared state</b> v{version} · {keys} keys

@@ -44,8 +44,8 @@ function ChatBox({ id, name, context }) {
   if (!user) {
     return (
       <div className="chat chat-locked">
-        <span>💬 Log in to chat with {name}.</span>
-        <button className="btn small" onClick={() => openAuth('login', { reason: `Chatting with ${name} needs an account.` })}>
+        <span>Log in to chat with {name}.</span>
+        <button className="btn small" onClick={() => openAuth('login', { reason: `You need an account to chat with ${name}.` })}>
           Log in
         </button>
       </div>
@@ -110,7 +110,7 @@ export default function Dialog() {
         </div>
         <span className={`pill ${agent.status}`}>{STATUS_LABEL[agent.status]}</span>
         <button className="btn icon close" onClick={closeDialog} aria-label="Close">
-          ✕
+          X
         </button>
       </div>
 
@@ -121,7 +121,7 @@ export default function Dialog() {
 
       {agent.tool && (
         <div className="tool-row">
-          <span className="tool-tag">⚙ Tool in hand</span>
+          <span className="tool-tag">Tool in hand</span>
           <code>
             {agent.tool.name}({agent.tool.args ?? ''})
           </code>

@@ -112,7 +112,7 @@ export const useRun = create((set, get) => ({
   openTask: () => {
     if (get().phase === 'running') return;
     if (!useAuth.getState().user) {
-      useAuth.getState().openAuth('login', { reason: 'Giving the agents a task needs an account.', pendingLive: true });
+      useAuth.getState().openAuth('login', { reason: 'You need an account to give the agents a task.', pendingLive: true });
       return;
     }
     set({ taskOpen: true });

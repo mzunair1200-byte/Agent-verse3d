@@ -50,9 +50,9 @@ export default function ReportModal() {
     <div className="modal-bg" onClick={() => showReport(false)}>
       <div className="card modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <span className="file">📄 report.md</span>
+          <span className="file">report.md</span>
           <button className="btn icon" onClick={() => showReport(false)} aria-label="Close">
-            ✕
+            X
           </button>
         </div>
         <div className="md">{renderMarkdown(liveReport)}</div>

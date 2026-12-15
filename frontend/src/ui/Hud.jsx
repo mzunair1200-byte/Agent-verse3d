@@ -36,9 +36,9 @@ function QuestCard() {
   const openTask = useRun((s) => s.openTask);
 
   let quest;
-  if (phase === 'running') quest = last ? describe(last) : 'Waking up the agents…';
+  if (phase === 'running') quest = last ? describe(last) : 'Starting the agents…';
   else if (phase === 'done') quest = 'Run complete! Read the report.';
-  else if (link === 'error' || link === 'disconnected') quest = "Couldn't reach the backend. Is it running?";
+  else if (link === 'error' || link === 'disconnected') quest = "Can't reach the backend. Is it running?";
   else quest = 'Walk to the fountain and give the agents a task';
 
   return (
@@ -48,11 +48,11 @@ function QuestCard() {
       </div>
       <h1>{task || 'AgentVerse 3D'}</h1>
       <p className="quest-line">
-        <span className="star">★</span> {quest}
+        {quest}
       </p>
       {phase !== 'running' && (
         <button className="btn primary small" onClick={openTask}>
-          ▶ {phase === 'done' ? 'New task' : 'Give a task'}
+          {phase === 'done' ? 'New task' : 'Give a task'}
         </button>
       )}
       <AccountRow />
@@ -159,7 +159,7 @@ function Banner() {
   if (phase !== 'done' || dialog) return null;
   return (
     <div className="card banner">
-      <div className="banner-title">🎉 Run complete!</div>
+      <div className="banner-title">Run complete!</div>
       <div className="stats">
         <span><b>{stats.handoffs}</b> handoffs</span>
         <span><b>{stats.tools}</b> tool calls</span>
@@ -170,11 +170,11 @@ function Banner() {
       <div className="row">
         {liveReport && (
           <button className="btn primary" onClick={() => showReport(true)}>
-            📄 Read report.md
+            Read the report
           </button>
         )}
         <button className="btn" onClick={openTask}>
-          ↻ New task
+          New task
         </button>
       </div>
     </div>
