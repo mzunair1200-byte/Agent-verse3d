@@ -1,9 +1,9 @@
-// Live mode: connect to the FastAPI backend instead of playing the mock run.
+// The live connection to the FastAPI backend (/ws/run).
 //
-// Live mode needs a login. goLive(url) either connects right away (logged in)
-// or opens the login window and connects as soon as you've logged in.
-// Every message the backend sends (one JSON event, see docs/EVENTS.md) goes
-// straight into the store, exactly like the mock events do.
+// Simple version: you give the agents a task, and we open a WebSocket (if there isn't one yet),
+// send {"type":"start","task":...}, and every message that comes back (one JSON event, see
+// docs/EVENTS.md) goes straight into the store. The socket stays open for the next task.
+// A run needs a login: the token is sent in the URL because browsers can't set WebSocket headers.
 import { useRun } from '../store/useRun.js';
 import { useAuth } from '../auth/useAuth.js';
 import { defaultLiveUrl } from '../auth/api.js';
@@ -12,54 +12,53 @@ const UNAUTHORIZED = 4401; // the backend closes with this when the token is mis
 
 let socket = null;
 
-export function liveUrlFromQuery() {
-  try {
-    return new URLSearchParams(location.search).get('ws');
-  } catch {
-    return null;
-  }
+/** Send `task` to the agents. Returns false if there is no login or the task is empty. */
+export function submitTask(task) {
+  task = task.trim();
+  const { token } = useAuth.getState();
+  if (!task || !token || useRun.getState().phase === 'running') return false;
+  useRun.getState().beginTask(task);
+  const start = JSON.stringify({ type: 'start', task });
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(start);
+  else connect(token, start);
+  return true;
 }
 
-/** Switch to live mode (asks for a login first if needed). */
-export function goLive(url = defaultLiveUrl()) {
-  const { user, token, openAuth } = useAuth.getState();
-  if (!user || !token) {
-    openAuth('login', { reason: 'Live mode shows your real agent runs, so it needs an account.', pendingLive: url });
-    return;
-  }
-  connect(url, token);
-}
-
-/** Leave live mode and go back to the demo run. */
-export function leaveLive() {
+/** Close the connection (on log out). */
+export function disconnectRun() {
   if (socket) {
     socket.onclose = null;
     socket.close();
     socket = null;
   }
-  useRun.getState().leaveLive();
+  useRun.getState().clearRun();
 }
 
-function connect(url, token) {
-  leaveLive();
+function connect(token, firstMessage) {
+  if (socket) socket.close();
   const store = useRun.getState();
-  store.setMode('live');
-  store.setLinkStatus('connecting…');
-  const full = `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
-  const ws = new WebSocket(full);
+  store.setLinkStatus('connecting');
+  const ws = new WebSocket(`${defaultLiveUrl()}?token=${encodeURIComponent(token)}`);
   socket = ws;
-  ws.onopen = () => useRun.getState().setLinkStatus('connected');
+  ws.onopen = () => {
+    useRun.getState().setLinkStatus('connected');
+    ws.send(firstMessage);
+  };
   ws.onerror = () => useRun.getState().setLinkStatus('error');
   ws.onclose = (e) => {
+    if (socket !== ws) return;
     socket = null;
+    const s = useRun.getState();
     if (e.code === UNAUTHORIZED) {
-      // The token was rejected: log out and ask again, then reconnect.
+      // The token was rejected: log out and ask again.
       useAuth.getState().logout();
-      useRun.getState().leaveLive();
-      useAuth.getState().openAuth('login', { reason: 'Your login expired. Please log in again.', pendingLive: url });
+      s.clearRun();
+      useAuth.getState().openAuth('login', { reason: 'Your login expired. Please log in again.', pendingLive: true });
       return;
     }
-    useRun.getState().setLinkStatus('disconnected');
+    // Closed mid-run or before it started: stop waiting and say why on the quest card.
+    if (s.phase === 'running') s.abortRun(s.link === 'error' ? 'error' : 'disconnected');
+    else s.setLinkStatus('disconnected'); // a finished run stays on screen
   };
   ws.onmessage = (msg) => {
     try {

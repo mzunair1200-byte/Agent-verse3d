@@ -2,13 +2,14 @@
 // Each piece subscribes only to the bit of the store it needs, so a change
 // in one agent does not re-render the whole HUD.
 import { useEffect } from 'react';
+import { useChat } from '../chat/useChat.js';
 import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
 import { describe } from '../events/schema.js';
 import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import Minimap from './Minimap.jsx';
 import { useAuth } from '../auth/useAuth.js';
-import { goLive, leaveLive } from '../events/socket.js';
+import { disconnectRun } from '../events/socket.js';
 
 export default function Hud() {
   const started = useRun((s) => s.started);
@@ -28,68 +29,48 @@ export default function Hud() {
 
 // Top-left: what is happening + what you should do next.
 function QuestCard() {
-  const run = useRun((s) => s.run);
+  const task = useRun((s) => s.task);
   const phase = useRun((s) => s.phase);
-  const mode = useRun((s) => s.mode);
   const link = useRun((s) => s.link);
   const last = useRun((s) => s.last);
-  const t = useRun((s) => s.t);
-  const startRun = useRun((s) => s.startRun);
-  const total = run.events[run.events.length - 1].t;
-  const pct = phase === 'done' ? 100 : Math.min(100, (t / total) * 100);
+  const openTask = useRun((s) => s.openTask);
 
   let quest;
-  if (mode === 'live') quest = link === 'connected' ? 'Live: watching the backend' : `Backend ${link ?? 'connecting…'}`;
-  else if (phase === 'idle') quest = 'Walk to the fountain to start the run';
+  if (phase === 'running') quest = last ? describe(last) : 'Waking up the agents…';
   else if (phase === 'done') quest = 'Run complete! Read the report.';
-  else if (phase === 'paused') quest = 'Paused';
-  else quest = last ? describe(last) : 'Starting…';
+  else if (link === 'error' || link === 'disconnected') quest = "Couldn't reach the backend. Is it running?";
+  else quest = 'Walk to the fountain and give the agents a task';
 
   return (
     <div className="card quest">
       <div className="quest-top">
-        <span className={`pill ${phase}`}>{mode === 'live' ? 'LIVE' : phase === 'running' ? 'RUNNING' : phase.toUpperCase()}</span>
-        <span className="run-id">Run #{run.id}</span>
+        <span className={`pill ${phase}`}>{phase.toUpperCase()}</span>
       </div>
-      <h1>{run.title}</h1>
+      <h1>{task || 'AgentVerse 3D'}</h1>
       <p className="quest-line">
         <span className="star">★</span> {quest}
       </p>
-      {mode === 'mock' && phase !== 'idle' && (
-        <div className="bar">
-          <i style={{ width: `${pct}%` }} />
-        </div>
-      )}
-      {mode === 'mock' && phase === 'idle' && (
-        <button className="btn primary small" onClick={startRun}>
-          ▶ Start now
+      {phase !== 'running' && (
+        <button className="btn primary small" onClick={openTask}>
+          ▶ {phase === 'done' ? 'New task' : 'Give a task'}
         </button>
       )}
-      <LiveRow />
+      <AccountRow />
     </div>
   );
 }
 
-// Live mode switch + who is logged in. Live mode needs an account; the demo doesn't.
-function LiveRow() {
-  const mode = useRun((s) => s.mode);
+// Who is logged in. Running agents and chatting need an account.
+function AccountRow() {
   const user = useAuth((s) => s.user);
   const { openAuth, logout } = useAuth.getState();
   const signOut = () => {
-    if (useRun.getState().mode === 'live') leaveLive();
+    disconnectRun();
+    useChat.getState().reset();
     logout();
   };
   return (
     <div className="live-row">
-      {mode === 'live' ? (
-        <button className="btn small" onClick={leaveLive}>
-          ⏹ Back to demo
-        </button>
-      ) : (
-        <button className="btn small live" onClick={() => goLive()} title={user ? 'Watch your real backend run' : 'Log in to use live mode'}>
-          {user ? '● Go live' : '🔒 Go live'}
-        </button>
-      )}
       {user ? (
         <span className="who">
           <b>{user.username}</b>
@@ -107,17 +88,9 @@ function LiveRow() {
 }
 
 function TopRight() {
-  const phase = useRun((s) => s.phase);
-  const togglePause = useRun((s) => s.togglePause);
-  const mode = useRun((s) => s.mode);
   return (
     <div className="top-right">
       <Minimap />
-      {mode === 'mock' && (phase === 'running' || phase === 'paused') && (
-        <button className="btn icon" onClick={togglePause} aria-label={phase === 'paused' ? 'Resume' : 'Pause'}>
-          {phase === 'paused' ? '▶' : '❚❚'}
-        </button>
-      )}
     </div>
   );
 }
@@ -179,9 +152,9 @@ function Banner() {
   const phase = useRun((s) => s.phase);
   const stats = useRun((s) => s.stats);
   const t = useRun((s) => s.t);
-  const startRun = useRun((s) => s.startRun);
+  const openTask = useRun((s) => s.openTask);
   const showReport = useRun((s) => s.showReport);
-  const mode = useRun((s) => s.mode);
+  const liveReport = useRun((s) => s.liveReport);
   const dialog = useRun((s) => s.dialog);
   if (phase !== 'done' || dialog) return null;
   return (
@@ -190,19 +163,19 @@ function Banner() {
       <div className="stats">
         <span><b>{stats.handoffs}</b> handoffs</span>
         <span><b>{stats.tools}</b> tool calls</span>
-        <span><b>{stats.errors}</b> error fixed</span>
+        <span><b>{stats.errors}</b> {stats.errors === 1 ? 'error' : 'errors'}</span>
         <span><b>{(stats.tokens / 1000).toFixed(1)}k</b> tokens</span>
         <span><b>{Math.round(t)}s</b></span>
       </div>
       <div className="row">
-        <button className="btn primary" onClick={() => showReport(true)}>
-          📄 Read report.md
-        </button>
-        {mode === 'mock' && (
-          <button className="btn" onClick={startRun}>
-            ↻ Replay
+        {liveReport && (
+          <button className="btn primary" onClick={() => showReport(true)}>
+            📄 Read report.md
           </button>
         )}
+        <button className="btn" onClick={openTask}>
+          ↻ New task
+        </button>
       </div>
     </div>
   );
