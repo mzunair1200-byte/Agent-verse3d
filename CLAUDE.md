@@ -187,14 +187,22 @@ Done:
 - Groq model: `llama-3.3-70b-versatile` was gone from our account, so the default is `openai/gpt-oss-120b`
   (a reasoning model: it spends part of max_tokens on thinking, so keep token limits generous).
 
-Next ideas (not started):
-1. Real tools for the agents (web search for the Researcher, sandboxed Python for the Analyst), a better
-   Markdown renderer for reports (bold, bullets, `---` show as raw symbols today), per-user run limits
-   (anyone with an account can use our Groq quota), saved run history.
-2. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
+Next ideas (not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
+Suggested order (not decided yet): 1 and 2 first because they are small and useful, then the rest.
+1. Options and help panel: sound on/off, quality setting (low turns off some effects), an "I'm stuck" respawn
+   button, and a controls list that can be opened any time (today controls show only on the start screen).
+2. Better reports: the report viewer's tiny Markdown renderer must handle bold, bullets and `---`
+   (they show as raw symbols today).
+3. Run history: save each task and report per user (backend table + a list in the UI) so old runs can be reopened.
+4. Sound: footsteps, paper plane whoosh, error siren, a short music loop (CC0 music is available).
+5. Real agent tools: web search for the Researcher (so facts are not only from model memory), sandboxed
+   Python for the Analyst.
+6. Per-user run limit (anyone with an account can use our Groq quota today).
+7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
+8. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
    actions (idle, walk, thinking, error, celebrate) played with drei `useAnimations`.
-3. Sound (footsteps, plane whoosh, error siren), a light/dark or day/night toggle, run history and replay.
-4. Hosting: Netlify/Vercel or GitHub Pages from `frontend/dist`.
+9. A light/dark or day/night toggle.
+10. Hosting: Netlify/Vercel or GitHub Pages from `frontend/dist`.
 
 Known warnings: "THREE.Clock deprecated" comes from inside R3F; safe to ignore.
 
