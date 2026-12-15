@@ -3,6 +3,7 @@
 Flow: the browser connects with its login token, then sends {"type": "start", "task": "..."}.
 The server runs the LangGraph agents (app/runner.py) and streams every step back as a JSON
 event (docs/EVENTS.md). One run at a time per connection.
+Each run is saved to the user's history (app/history.py); `run_start` carries its `run_id`.
 """
 import asyncio
 
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from .. import llm
 from ..db import get_db
 from ..deps import parse_message, user_from_token
+from ..history import Recorder
 from ..runner import run_task
 
 router = APIRouter(tags=["live"])
@@ -31,16 +33,32 @@ async def run_socket(ws: WebSocket, token: str | None = None, db: Session = Depe
 
     current: asyncio.Task | None = None
 
-    async def emit(event: dict) -> None:
-        await ws.send_json(event)
-
     async def run_safely(task_text: str) -> None:
+        rec = Recorder(user.id, task_text)  # saves the run to the user's history
+
+        async def emit(event: dict) -> None:
+            rec.see(event)
+            if event.get("type") == "run_start":
+                event = {**event, "run_id": rec.run_id}
+            await ws.send_json(event)
+
         try:
             await run_task(task_text, emit)
         except llm.LLMError:
             pass  # already reported to the browser as an `error` event
+        except WebSocketDisconnect:
+            rec.finish("stopped")  # the browser closed while we were sending
+            return
+        except asyncio.CancelledError:
+            rec.finish("stopped")  # the browser left mid-run
+            raise
         except Exception:  # noqa: BLE001  never let one bad run kill the socket silently
-            await emit({"t": 0, "type": "run_done", "text": "Run stopped: unexpected backend error."})
+            rec.error = rec.error or "Unexpected backend error."
+            try:
+                await emit({"t": 0, "type": "run_done", "text": "Run stopped: unexpected backend error."})
+            except Exception:  # noqa: BLE001  the socket may already be gone
+                pass
+        rec.finish("error")
 
     try:
         while True:

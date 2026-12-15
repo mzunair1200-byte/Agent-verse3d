@@ -11,6 +11,7 @@ import Minimap from './Minimap.jsx';
 import { useAuth } from '../auth/useAuth.js';
 import { disconnectRun } from '../events/socket.js';
 import { useSettings } from '../store/useSettings.js';
+import { useHistory } from '../store/useHistory.js';
 
 export default function Hud() {
   const started = useRun((s) => s.started);
@@ -68,6 +69,7 @@ function AccountRow() {
   const signOut = () => {
     disconnectRun();
     useChat.getState().reset();
+    useHistory.getState().reset();
     logout();
   };
   return (
@@ -75,6 +77,9 @@ function AccountRow() {
       {user ? (
         <span className="who">
           <b>{user.username}</b>
+          <button className="link" onClick={useHistory.getState().openHistory}>
+            My runs
+          </button>
           <button className="link" onClick={signOut}>
             Log out
           </button>

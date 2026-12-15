@@ -15,6 +15,7 @@ AgentVerse 3D is a **task-agnostic multi-agent platform** you can watch as a gam
   Planner -> Researcher -> Analyst -> Writer, each calling Groq (`app/llm.py`, default model
   `openai/gpt-oss-120b`, set `GROQ_API_KEY` in `backend/.env`), and streams every step as a JSON event.
   `/ws/chat` (login required): streaming chat with one agent (personas in `app/agents.py`).
+  `/runs` (login required): run history. Every live run is saved per user (`app/history.py` Recorder).
   Agents are LLM-only: no web search or code execution yet, so facts in reports come from model memory.
 - **Frontend (built, in `frontend/`):** a cartoon 3D island, a "playground" in the
   spirit of Bruno Simon's site, but with our own look (no car, no copied scenes).
@@ -56,7 +57,7 @@ merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw call
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
-.venv\Scripts\python -m pytest -q                                                    # 19 tests (auth, chat, runner; the LLM is faked, no key needed)
+.venv\Scripts\python -m pytest -q                                                    # 25 tests (auth, chat, runner, run history; the LLM is faked, no key needed)
 
 # frontend
 cd frontend
@@ -96,7 +97,8 @@ There is no demo run any more. Walking around the island is open to everyone. **
 "Give a task", R) and **chatting with an agent** need an account: the Log in / Sign up window opens first. Token: JWT in localStorage (`av_token`), sent as
 `/ws/run?token=...` (browsers can't set WebSocket headers). The backend closes with code **4401** on a
 bad/expired token; the frontend logs out and asks again. Endpoints: `POST /auth/signup`, `POST /auth/login`
-(username or email), `GET /auth/me` (Bearer). Protect new routes with `Depends(get_current_user)`.
+(username or email), `GET /auth/me` (Bearer). Run history: `GET /runs`, `GET /runs/{id}`, `DELETE /runs/{id}`
+(only your own runs; someone else's id answers 404). Protect new routes with `Depends(get_current_user)`.
 Secrets: `backend/.secret_key` is generated on first run (gitignored); settings in `backend/.env` (see `.env.example`).
 The game ignores keyboard input while you type in a form (`input.js`).
 
@@ -142,20 +144,24 @@ frontend/
     ui/OptionsPanel.jsx   options and help: sound, quality, "I'm stuck" respawn, controls (Menu button or H)
     ui/Controls.jsx       the controls list (start screen + options panel)
     store/useSettings.js  player options (sound, quality; saved in localStorage) + optionsOpen
+    store/useHistory.js   run history: list, open (viewing) and delete past runs via runsApi
+    ui/HistoryPanel.jsx   "My runs" window (opened from the account row); old reports open in ReportModal
 docs/EVENTS.md            the event contract for the backend
 backend/
   app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
   app/config.py           settings from env / backend/.env; secret key auto-generated to .secret_key
-  app/db.py, models.py    SQLAlchemy + SQLite, User table
+  app/db.py, models.py    SQLAlchemy + SQLite, User and Run tables
   app/schemas.py          request/response models (validation)
   app/security.py         bcrypt hashing, JWT create/verify
   app/deps.py             get_current_user (Bearer), user_from_token
   app/routers/auth.py     /auth/signup, /auth/login, /auth/me
   app/routers/live.py     /ws/run (token required; starts a run on {type:"start", task})
   app/routers/chat.py     /ws/chat (token required; streamed chat with one agent)
+  app/routers/runs.py     /runs history API (list, get, delete; own runs only)
+  app/history.py          Recorder: saves a live run as it streams; marks cut-off runs "stopped" on startup
   app/runner.py, llm.py, agents.py   LangGraph workflow, Groq wrapper, agent personas
   tests/                  pytest suite (uses a throwaway DB)
-frontend/src/auth/        api.js (fetch + token storage), useAuth.js (zustand login state)
+frontend/src/auth/        api.js (fetch + token storage + runsApi), useAuth.js (zustand login state)
 frontend/src/ui/AuthModal.jsx  log in / sign up window
 ```
 
@@ -194,7 +200,12 @@ Done:
   "I'm stuck" sets `input.respawn`; `stepPlayer` moves the player to `SPAWN` (`world/layout.js`).
 - Better reports (idea 2): the report renderer handles bold, italic, code, links (http/https only), lists, ---, quotes, code blocks.
 
-Next ideas (1 and 2 done, rest not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
+- Run history (idea 3): table `runs` (task, status running/done/error/stopped, report, error, tokens, seconds).
+  `/ws/run` records each run; `run_start` carries `run_id`. "My runs" in the account row lists, opens and deletes runs.
+  Times are returned as UTC (SQLite drops the zone; `schemas.RunSummary.as_utc` adds it back).
+  The table is created by `create_all` on startup; there are no migrations yet (fine while only new tables are added).
+
+Next ideas (1-3 done, rest not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
 Suggested order (not decided yet): 1 and 2 first because they are small and useful, then the rest.
 1. Options and help panel: sound on/off, quality setting (low turns off some effects), an "I'm stuck" respawn
    button, and a controls list that can be opened any time (today controls show only on the start screen).

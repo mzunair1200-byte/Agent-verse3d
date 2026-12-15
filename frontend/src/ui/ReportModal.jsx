@@ -5,6 +5,7 @@
 //   `code` and [links](url).
 // It builds React elements (never raw HTML), so model output can't inject markup.
 import { useRun } from '../store/useRun.js';
+import { useHistory } from '../store/useHistory.js';
 
 // ---------- inline formatting ----------
 // One regex finds the next inline token. Order matters: code first (its
@@ -144,21 +145,34 @@ function renderMarkdown(md) {
   return out;
 }
 
+// Two ways in: the report of the run that just finished, or an old run picked
+// in "My runs". An old run is shown on top (it was opened from the history panel).
 export default function ReportModal() {
   const open = useRun((s) => s.report);
   const liveReport = useRun((s) => s.liveReport);
   const showReport = useRun((s) => s.showReport);
+  const viewing = useHistory((s) => s.viewing);
+  const closeView = useHistory((s) => s.closeView);
+
+  if (viewing) {
+    const body = viewing.report || `_This run has no report._\n\n${viewing.error ? `> ${viewing.error}` : ''}`;
+    return <ReportView task={viewing.task} markdown={body} onClose={closeView} />;
+  }
   if (!open) return null;
+  return <ReportView markdown={liveReport} onClose={() => showReport(false)} />;
+}
+
+function ReportView({ task, markdown, onClose }) {
   return (
-    <div className="modal-bg" onClick={() => showReport(false)}>
+    <div className="modal-bg" onClick={onClose}>
       <div className="card modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <span className="file">report.md</span>
-          <button className="btn icon" onClick={() => showReport(false)} aria-label="Close">
+          <span className="file" title={task}>{task ? `report.md · ${task}` : 'report.md'}</span>
+          <button className="btn icon" onClick={onClose} aria-label="Close">
             X
           </button>
         </div>
-        <div className="md">{renderMarkdown(liveReport)}</div>
+        <div className="md">{renderMarkdown(markdown)}</div>
       </div>
     </div>
   );

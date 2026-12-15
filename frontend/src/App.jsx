@@ -11,6 +11,7 @@ import ReportModal from './ui/ReportModal.jsx';
 import AuthModal from './ui/AuthModal.jsx';
 import TaskModal from './ui/TaskModal.jsx';
 import OptionsPanel from './ui/OptionsPanel.jsx';
+import HistoryPanel from './ui/HistoryPanel.jsx';
 import { useSettings } from './store/useSettings.js';
 import { useAuth } from './auth/useAuth.js';
 import { IS_TOUCH, useKeyboard } from './input/input.js';
@@ -49,6 +50,7 @@ export default function App() {
       <Hud />
       <Dialog />
       {IS_TOUCH && <Joystick />}
+      <HistoryPanel />
       <ReportModal />
       <TaskModal />
       <OptionsPanel />

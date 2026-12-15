@@ -541,3 +541,21 @@ kbd {
 .seg button { font: 700 13px 'Fredoka', 'Nunito', sans-serif; border: 0; padding: 6px 14px; background: #fff; color: var(--ink); cursor: pointer; }
 .seg button + button { border-left: 2px solid var(--ink); }
 .seg button.on { background: #ffcf3f; }
+
+/* ---------- run history ---------- */
+.history { width: min(560px, 100%); }
+.history-body { padding: 8px 16px 0; }
+.history-empty { color: var(--muted); font-weight: 700; text-align: center; padding: 18px 8px; margin: 0; }
+.history-error { background: #fecaca; border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 4px 0 8px; }
+.runs { list-style: none; margin: 0; padding: 0; }
+.run-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 2px dashed rgba(43, 36, 64, 0.15); }
+.run-info { flex: 1; min-width: 0; }
+.run-info b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+.run-info small { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 3px; color: var(--muted); font-weight: 700; font-size: 12px; }
+.run-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.pill.stopped { background: #e9e6f2; }
+.modal-head .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; margin-right: 10px; }
+@media (max-width: 700px) {
+  .run-row { flex-wrap: wrap; }
+  .run-actions { width: 100%; justify-content: flex-end; }
+}

@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { AGENT_IDS } from '../data/agents.js';
 import { useRun } from '../store/useRun.js';
 import { useSettings } from '../store/useSettings.js';
+import { useHistory } from '../store/useHistory.js';
 
 export const input = {
   keys: new Set(), // keys held down, lower-case
@@ -41,6 +42,12 @@ export function useKeyboard() {
       if (opts.optionsOpen) {
         if (k === 'escape') opts.closeOptions();
         return; // the game ignores keys while the options panel is open
+      }
+      // History panel or an old report open: Esc closes the top one, other keys do nothing.
+      const hist = useHistory.getState();
+      if (hist.viewing || hist.open) {
+        if (k === 'escape') (hist.viewing ? hist.closeView() : hist.closeHistory());
+        return;
       }
       input.keys.add(k);
       if (k === ' ') input.jump = true;
