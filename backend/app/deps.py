@@ -1,4 +1,6 @@
 """Reusable FastAPI dependencies: 'who is making this request?'"""
+import json
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -8,6 +10,15 @@ from .models import User
 from .security import user_id_from_token
 
 bearer = HTTPBearer(auto_error=False)
+
+
+def parse_message(raw: str) -> dict:
+    """A WebSocket message as a dict. Anything that isn't a JSON object becomes {} (ignored)."""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def user_from_token(token: str | None, db: Session) -> User | None:

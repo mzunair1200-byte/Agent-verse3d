@@ -54,6 +54,10 @@ class Settings:
     # Which web pages may call this API: localhost and private LAN addresses (so a phone
     # on the same Wi-Fi works). Set AV_CORS_ORIGIN_REGEX when you host the frontend.
     cors_origin_regex: str
+    # Groq (the LLM provider). Without a key the app still runs; chat and live runs
+    # just tell you the key is missing.
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
     jwt_algorithm: str = "HS256"
 
 
@@ -64,4 +68,6 @@ settings = Settings(
     token_minutes=int(os.environ.get("AV_TOKEN_MINUTES") or 60 * 24 * 7),
     cors_origin_regex=os.environ.get("AV_CORS_ORIGIN_REGEX")
     or r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$",
+    groq_api_key=os.environ.get("GROQ_API_KEY", "").strip(),
+    groq_model=os.environ.get("AV_GROQ_MODEL") or "openai/gpt-oss-120b",
 )

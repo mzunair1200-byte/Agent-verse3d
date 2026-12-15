@@ -7,7 +7,6 @@ import { useAuth } from '../auth/useAuth.js';
 export default function StartScreen() {
   const started = useRun((s) => s.started);
   const play = useRun((s) => s.play);
-  const mode = useRun((s) => s.mode);
   const user = useAuth((s) => s.user);
   const openAuth = useAuth((s) => s.openAuth);
   if (started) return null;
@@ -38,7 +37,7 @@ export default function StartScreen() {
             <>
               <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</li>
               <li>Walk up to an agent · <kbd>E</kbd> talk · <kbd>Esc</kbd> leave</li>
-              <li><kbd>1</kbd>–<kbd>4</kbd> fast travel · <kbd>P</kbd> pause · click ground to walk</li>
+              <li><kbd>1</kbd>–<kbd>4</kbd> fast travel · click ground to walk</li>
             </>
           )}
         </ul>
@@ -46,14 +45,14 @@ export default function StartScreen() {
           ▶ Play
         </button>
         <small className="note">
-          {mode === 'live' ? 'Live mode: events come from your backend.' : 'Demo mode: plays a recorded run (mock events).'}
+          Step on the fountain to give the four agents any task.
         </small>
         <small className="note account">
           {user ? (
-            <>Signed in as <b>{user.username}</b>: live mode is unlocked.</>
+            <>Signed in as <b>{user.username}</b>: you can run agents and chat.</>
           ) : (
             <>
-              Live mode needs an account.{' '}
+              Running agents and chatting need an account.{' '}
               <button className="link" onClick={() => openAuth('login')}>Log in</button> or{' '}
               <button className="link" onClick={() => openAuth('signup')}>sign up</button>
             </>

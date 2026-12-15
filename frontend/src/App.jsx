@@ -9,9 +9,10 @@ import Joystick from './ui/Joystick.jsx';
 import StartScreen from './ui/StartScreen.jsx';
 import ReportModal from './ui/ReportModal.jsx';
 import AuthModal from './ui/AuthModal.jsx';
+import TaskModal from './ui/TaskModal.jsx';
 import { useAuth } from './auth/useAuth.js';
 import { IS_TOUCH, useKeyboard } from './input/input.js';
-import { goLive, leaveLive, liveUrlFromQuery } from './events/socket.js';
+import { disconnectRun } from './events/socket.js';
 
 export default function App() {
   useKeyboard();
@@ -19,18 +20,10 @@ export default function App() {
   // if the frame rate drops, and raises it again when there is headroom.
   const [dpr, setDpr] = useState(IS_TOUCH ? 1.25 : 1.75);
 
-  // On load: check the saved login, then, if the URL has ?ws=..., go live
-  // (goLive asks for a login first when nobody is logged in).
+  // On load: check whether the saved login is still valid.
   useEffect(() => {
-    let cancelled = false;
-    useAuth.getState().restore().then(() => {
-      const url = liveUrlFromQuery();
-      if (url && !cancelled) goLive(url);
-    });
-    return () => {
-      cancelled = true;
-      leaveLive();
-    };
+    useAuth.getState().restore();
+    return disconnectRun;
   }, []);
 
   return (
@@ -52,6 +45,7 @@ export default function App() {
       <Dialog />
       {IS_TOUCH && <Joystick />}
       <ReportModal />
+      <TaskModal />
       <AuthModal />
       <StartScreen />
     </div>

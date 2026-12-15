@@ -137,7 +137,6 @@ export default function Game() {
     const dt = Math.min(delta, 1 / 20); // a hiccup never teleports anyone
     clock.current += dt;
     const t = clock.current;
-    useRun.getState().tick(dt);
     if (useRun.getState().started) stepPlayer(world, dt, camera, camTarget.current, t);
     stepProps(world, dt);
     stepNature(world, dt, t);
@@ -186,8 +185,7 @@ function FountainTag() {
   const version = useRun((s) => s.version);
   const keys = useRun((s) => s.keys);
   const phase = useRun((s) => s.phase);
-  const mode = useRun((s) => s.mode);
-  if (mode === 'mock' && phase === 'idle') return <div className="fountain go">▶ Step in to start</div>;
+  if (phase === 'idle') return <div className="fountain go">▶ Step in to give a task</div>;
   return (
     <div className="fountain">
       <b>Shared state</b> v{version} · {keys} keys

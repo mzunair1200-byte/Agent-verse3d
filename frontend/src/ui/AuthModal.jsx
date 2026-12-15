@@ -2,7 +2,7 @@
 // "Log in" on the start screen / HUD). The demo never needs it.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
-import { goLive } from '../events/socket.js';
+import { useRun } from '../store/useRun.js';
 
 export default function AuthModal() {
   const modal = useAuth((s) => s.modal);
@@ -34,7 +34,7 @@ export default function AuthModal() {
     e.preventDefault();
     const pending = isSignup ? await signup(form.username.trim(), form.email.trim(), form.password) : await login(form.login.trim(), form.password);
     setForm((f) => ({ ...f, password: '' }));
-    if (pending) goLive(pending); // we were on our way to live mode: carry on
+    if (pending) useRun.getState().openTask(); // we were on our way to give a task: carry on
   };
 
   return (

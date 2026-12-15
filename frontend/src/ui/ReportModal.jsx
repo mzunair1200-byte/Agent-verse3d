@@ -43,7 +43,7 @@ function renderMarkdown(md) {
 
 export default function ReportModal() {
   const open = useRun((s) => s.report);
-  const run = useRun((s) => s.run);
+  const liveReport = useRun((s) => s.liveReport);
   const showReport = useRun((s) => s.showReport);
   if (!open) return null;
   return (
@@ -55,7 +55,7 @@ export default function ReportModal() {
             ✕
           </button>
         </div>
-        <div className="md">{renderMarkdown(run.report)}</div>
+        <div className="md">{renderMarkdown(liveReport)}</div>
       </div>
     </div>
   );

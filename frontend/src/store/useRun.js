@@ -1,13 +1,13 @@
 // ---------------------------------------------------------------------------
 // The run store (zustand): the single source of truth for the whole app.
 //
-// In plain words: events come in (from the mock run or the backend), and this
+// In plain words: events come in (streamed live from the backend), and this
 // store turns each one into "who is doing what right now". The 3D world and
 // the HUD only READ this store; they never decide agent states themselves.
 // ---------------------------------------------------------------------------
 import { create } from 'zustand';
 import { AGENT_IDS } from '../data/agents.js';
-import { MOCK_RUN } from '../events/mockRun.js';
+import { useAuth } from '../auth/useAuth.js';
 import { describe, eventColor } from '../events/schema.js';
 import { bus } from '../events/bus.js';
 
@@ -17,13 +17,13 @@ const freshAgents = () =>
 // Everything that resets when a run (re)starts.
 const freshRun = () => ({
   phase: 'idle', // idle | running | paused | done
-  t: 0, // run clock in seconds
-  idx: 0, // next mock event to play
+  t: 0, // seconds since the run started (from the latest event)
   agents: freshAgents(),
   feed: [], // latest events for the side feed
   last: null, // most recent event
   toast: null, // error pop-up
   stats: { handoffs: 0, tools: 0, errors: 0, tokens: 0 },
+  liveReport: '', // report text sent by the backend in live mode
   version: 14, // shared-state version shown on the fountain
   keys: 7,
 });
@@ -72,6 +72,7 @@ function applyEvent(d, ev) {
       break;
     case 'run_done':
       d.phase = 'done';
+      if (ev.report) d.liveReport = ev.report;
       break;
     default:
       break;
@@ -88,59 +89,43 @@ const draftOf = (s) => ({
   feed: s.feed,
   last: s.last,
   toast: s.toast,
+  liveReport: s.liveReport,
   phase: s.phase,
   t: s.t,
 });
 
 export const useRun = create((set, get) => ({
-  run: MOCK_RUN,
-  mode: 'mock', // mock | live
-  link: null, // live-mode connection status
+  link: null, // backend connection: null | connecting | connected | error | disconnected
   started: false, // start screen dismissed
   near: null, // agent whose yard the player is standing in
   dialog: null, // agent whose dialog is open (only after the player asks to talk)
   report: false, // report modal open
+  task: '', // what the agents were asked to do (shown on the quest card)
+  taskOpen: false, // "What should the agents work on?" window open
   ...freshRun(),
 
   play: () => set({ started: true }),
-  setMode: (mode) => set({ mode }),
-  // Back to the demo: mock mode with a fresh, idle run (see events/socket.js leaveLive()).
-  leaveLive: () => set({ ...freshRun(), mode: 'mock', link: null }),
-  setLinkStatus: (link) => set({ link, phase: link === 'connected' ? 'running' : get().phase }),
+  setLinkStatus: (link) => set({ link }),
 
-  startRun: () => {
-    if (get().mode === 'live') return;
-    set({ ...freshRun(), phase: 'running' });
-  },
-  togglePause: () => {
-    const { phase } = get();
-    if (phase === 'running') set({ phase: 'paused' });
-    else if (phase === 'paused') set({ phase: 'running' });
-  },
-
-  // Called every frame by the 3D loop: advance the clock and play due events.
-  tick: (dt) => {
-    const s = get();
-    if (s.phase !== 'running' || s.mode === 'live') return;
-    const t = s.t + dt;
-    const events = s.run.events;
-    let i = s.idx;
-    if (i >= events.length || events[i].t > t) {
-      set({ t });
+  // Ask for a new task. Running agents costs LLM quota, so it needs an account:
+  // logged out, we show the login window first and come back here afterwards.
+  openTask: () => {
+    if (get().phase === 'running') return;
+    if (!useAuth.getState().user) {
+      useAuth.getState().openAuth('login', { reason: 'Giving the agents a task needs an account.', pendingLive: true });
       return;
     }
-    const d = draftOf(s);
-    const fired = [];
-    while (i < events.length && events[i].t <= t) {
-      applyEvent(d, events[i]);
-      fired.push(events[i]);
-      i += 1;
-    }
-    set({ ...d, t, idx: i });
-    fired.forEach((ev) => bus.emit(ev.type, ev)); // effects AFTER state is updated
+    set({ taskOpen: true });
   },
+  closeTask: () => set({ taskOpen: false }),
+  // The task was sent: clear the last run and wait for the first event.
+  beginTask: (task) => set({ ...freshRun(), task, phase: 'running', taskOpen: false }),
+  // The connection failed before the run could start (or dropped during it).
+  abortRun: (link) => set({ phase: 'idle', link }),
+  // Logged out: forget the run completely.
+  clearRun: () => set({ ...freshRun(), task: '', link: null, taskOpen: false }),
 
-  // Live mode: apply an event the moment the backend sends it.
+  // Apply an event the moment the backend sends it.
   ingest: (ev) => {
     const s = get();
     const d = draftOf(s);

@@ -2,7 +2,13 @@
 
 The FastAPI backend sends one JSON object per WebSocket message. The frontend
 (`frontend/src/store/useRun.js`) applies each event to its state and plays the matching effect.
-Open the frontend with `?ws=ws://localhost:8000/ws/run` to use live mode.
+The frontend connects to `/ws/run?token=<JWT>` when you give the agents a task.
+
+## Client → server
+
+`{ "type": "start", "task": "..." }` (task max 500 chars). One run at a time per connection; the socket stays open for the next task.
+
+There is also `/ws/chat?token=...` for chatting with one agent (see `backend/app/routers/chat.py`).
 
 ## Common fields
 
@@ -26,7 +32,7 @@ Open the frontend with `?ws=ws://localhost:8000/ws/run` to use live mode.
 | `error` | `agent`, `text`, optional `tool: {name}` | Red eyes, error toast; the lab catches fire |
 | `agent_done` | `agent`, `text` | Celebrate pose, green check marker |
 | `handoff` | `from`, `to`, `payload: {file}` | Paper plane carrying `file` flies between buildings; fountain version +1 |
-| `run_done` | optional `text` | Confetti, "Run complete!" banner, report button |
+| `run_done` | optional `text`, optional `report` (Markdown) | Confetti, "Run complete!" banner, report button |
 
 ## Example
 
@@ -39,4 +45,4 @@ Open the frontend with `?ws=ws://localhost:8000/ws/run` to use live mode.
 { "t": 52.3, "type": "run_done" }
 ```
 
-A complete recorded run is in `frontend/src/events/mockRun.js`. Matching it is the easiest way to test the backend.
+The backend runner is `backend/app/runner.py` (LangGraph: planner → researcher → analyst → writer, each calling Groq).

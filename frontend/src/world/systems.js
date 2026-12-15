@@ -382,7 +382,7 @@ export function stepNature(w, dt, time) {
   }
 }
 
-// Which yard is the player in? Also: stepping onto the fountain starts a run.
+// Which yard is the player in? Also: stepping onto the fountain opens the task window.
 let wasAtFountain = false;
 export function stepZones(w) {
   const b = w.body;
@@ -400,8 +400,8 @@ export function stepZones(w) {
   if (near !== s.near) s.setNear(near);
 
   const atFountain = Math.hypot(b.x, b.z) < FOUNTAIN_R;
-  if (atFountain && !wasAtFountain && s.started && s.mode === 'mock' && (s.phase === 'idle' || s.phase === 'done')) {
-    s.startRun();
+  if (atFountain && !wasAtFountain && s.started && !s.taskOpen && (s.phase === 'idle' || s.phase === 'done')) {
+    s.openTask();
     w.fx.puff(new THREE.Vector3(0, 3.2, 0), '#c7d2fe', 14, 1.2);
   }
   wasAtFountain = atFountain;

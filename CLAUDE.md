@@ -10,9 +10,12 @@ Team: Muhammad Zunair (FA24BSE059) and Muhammad Sultan Abbas (FA24BSE013).
 
 AgentVerse 3D is a **task-agnostic multi-agent platform** you can watch as a game.
 
-- **Backend (in `backend/`, accounts only so far):** FastAPI + SQLite. Sign up / log in (bcrypt password
-  hashes, JWT tokens) and a login-protected `/ws/run` WebSocket placeholder. The multi-agent part
-  (LangGraph + Groq streaming every agent step as a JSON event over that socket) is not built yet.
+- **Backend (in `backend/`):** FastAPI + SQLite. Sign up / log in (bcrypt password hashes, JWT tokens).
+  `/ws/run` (login required): the client sends `{type:"start", task}`; `app/runner.py` runs a LangGraph chain
+  Planner -> Researcher -> Analyst -> Writer, each calling Groq (`app/llm.py`, default model
+  `openai/gpt-oss-120b`, set `GROQ_API_KEY` in `backend/.env`), and streams every step as a JSON event.
+  `/ws/chat` (login required): streaming chat with one agent (personas in `app/agents.py`).
+  Agents are LLM-only: no web search or code execution yet, so facts in reports come from model memory.
 - **Frontend (built, in `frontend/`):** a cartoon 3D island, a "playground" in the
   spirit of Bruno Simon's site, but with our own look (no car, no copied scenes).
   You walk a character around the island. Each agent lives in its own building.
@@ -49,10 +52,11 @@ merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw call
 ## Run it
 
 ```bash
-# backend (first time: py -3.13 -m venv .venv && .venv\Scripts\pip install -r requirements-dev.txt)
+# backend (first time: py -3.13 -m venv .venv && .venv\Scripts\pip install -r requirements-dev.txt,
+#   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
-.venv\Scripts\python -m pytest -q                                                    # 13 auth tests
+.venv\Scripts\python -m pytest -q                                                    # 19 tests (auth, chat, runner; the LLM is faked, no key needed)
 
 # frontend
 cd frontend
@@ -63,7 +67,6 @@ npm run build        # production build to frontend/dist (base './', works from 
 
 URL options:
 - `?api=http://host:8000`: backend address (default: same host as the page, port 8000; or VITE_API_URL).
-- `?ws=ws://localhost:8000/ws/run`: live mode. Events come from the backend instead of the mock run.
 - `?debug`: exposes `window.__av = { useRun, input, world }` for tests and the browser console.
 
 ## How it works (simple version first)
@@ -72,26 +75,25 @@ Events come in, the store turns them into "who is doing what", and the 3D world 
 reacts to the store. The world never talks to LangGraph.
 
 ```
-mockRun.js (timed events)  ─┐
-                            ├─> store/useRun.js  applyEvent()  -> agents' status, feed, stats
-socket.js (?ws= live)      ─┘          │
+socket.js (/ws/run events)  -> store/useRun.js  applyEvent()  -> agents' status, feed, stats
+                                       │
                                        └─> bus.emit(type, ev) -> one-off effects (planes, puffs, confetti)
-world/Game.jsx useFrame loop: tick(dt) -> stepPlayer -> stepProps (push + physics step) -> stepNature -> stepZones -> animateStations -> fx.update -> stepCamera (also moves the sun/shadow box with the player)
+world/Game.jsx useFrame loop: stepPlayer -> stepProps (push + physics step) -> stepNature -> stepZones -> animateStations -> fx.update -> stepCamera (also moves the sun/shadow box with the player)
 React HUD (ui/*) subscribes to small slices of the store.
 ```
 
-- **State** (`store/useRun.js`, zustand): `applyEvent` is a pure reducer. `tick(dt)` plays mock
-  events on a clock; `ingest(ev)` applies live events. Effects are emitted *after* state updates.
+- **State** (`store/useRun.js`, zustand): `applyEvent` is a pure reducer; `ingest(ev)` applies each
+  backend event. `openTask/beginTask/abortRun` handle starting a run. Effects are emitted *after* state updates.
 - **Input** (`input/input.js`): one plain mutable `input` object (keys, joystick, tap, travel, zoom).
   Keyboard, touch joystick and taps all write into it; the game loop reads it. `live.player` is
   published for the minimap without React renders. `IS_TOUCH` switches on the phone UI.
 - **World** (`world/`): imperative three.js builders, added to the R3F scene once in `Game.jsx`.
 - **HUD** (`ui/`): HTML on top of the canvas, sticker style (3px ink border, hard `0 5px 0` shadow).
 
-## Auth (login only gates live mode)
+## Auth (running agents and chatting need an account)
 
-The demo (mock run) is open to everyone. **Live mode needs an account**: "Go live" (quest card) or a `?ws=`
-link opens the Log in / Sign up window first, then connects. Token: JWT in localStorage (`av_token`), sent as
+There is no demo run any more. Walking around the island is open to everyone. **Giving the agents a task** (fountain,
+"Give a task", R) and **chatting with an agent** need an account: the Log in / Sign up window opens first. Token: JWT in localStorage (`av_token`), sent as
 `/ws/run?token=...` (browsers can't set WebSocket headers). The backend closes with code **4401** on a
 bad/expired token; the frontend logs out and asks again. Endpoints: `POST /auth/signup`, `POST /auth/login`
 (username or email), `GET /auth/me` (Bearer). Protect new routes with `Depends(get_current_user)`.
@@ -110,10 +112,11 @@ frontend/
     styles.css            all UI styles; phone (max-width 700px) and landscape (max-height 500px) rules
     data/agents.js        AGENTS, AGENT_IDS, STATUS_LABEL
     events/schema.js      event types, describe(ev) (one sentence per event), eventColor(ev)
-    events/mockRun.js     MOCK_RUN: ~52 s recorded run, incl. an analyst KeyError at 28 s + retry; sample report
     events/bus.js         tiny pub/sub for one-off effects
-    events/socket.js      live WebSocket mode (?ws=)
-    store/useRun.js       zustand store (run, phase, agents, feed, stats, near/dialog, report)
+    events/socket.js      submitTask(): opens /ws/run, sends the task, feeds events to the store
+    chat/useChat.js       chat with an agent over /ws/chat (streamed reply)
+    ui/TaskModal.jsx      "What should the agents work on?" window
+    store/useRun.js       zustand store (phase, task, agents, feed, stats, near/dialog, report, taskOpen)
     input/input.js        shared input object, keyboard hook, IS_TOUCH
     world/toolkit.js      toon material M(), add() with outline, seeded rnd, canvasTex, toWorld
     world/layout.js       island size constants + SPOTS (reserved places for props, pond, dock, picnic)
@@ -130,8 +133,8 @@ frontend/
     world/buildWorld.js   assembles everything: sky, lights, colliders, player body (spawn -3.5, 4.5)
     world/systems.js      per-frame systems: player, props (push/stand/respawn), nature sway, zones, station animation, follow camera
     world/Game.jsx        R3F bridge: useFrame loop, bus subscriptions, pointer tap/pinch/wheel, Html labels
-    ui/Hud.jsx            quest card, minimap + pause, event feed (desktop), error toast, done banner, talk prompt, hotbar
-    ui/Dialog.jsx         RPG-style agent dialog (typewriter line, tool in hand, recent log)
+    ui/Hud.jsx            quest card, minimap, event feed (desktop), error toast, done banner, talk prompt, hotbar
+    ui/Dialog.jsx         RPG-style agent dialog (typewriter line, tool in hand, recent log, chat box)
     ui/Minimap.jsx        canvas minimap (rotated to match the camera)
     ui/Joystick.jsx       touch joystick + jump button
     ui/StartScreen.jsx    title screen with controls
@@ -145,7 +148,9 @@ backend/
   app/security.py         bcrypt hashing, JWT create/verify
   app/deps.py             get_current_user (Bearer), user_from_token
   app/routers/auth.py     /auth/signup, /auth/login, /auth/me
-  app/routers/live.py     /ws/run (token required; placeholder until the agent runner exists)
+  app/routers/live.py     /ws/run (token required; starts a run on {type:"start", task})
+  app/routers/chat.py     /ws/chat (token required; streamed chat with one agent)
+  app/runner.py, llm.py, agents.py   LangGraph workflow, Groq wrapper, agent personas
   tests/                  pytest suite (uses a throwaway DB)
 frontend/src/auth/        api.js (fetch + token storage), useAuth.js (zustand login state)
 frontend/src/ui/AuthModal.jsx  log in / sign up window
@@ -153,10 +158,10 @@ frontend/src/ui/AuthModal.jsx  log in / sign up window
 
 ## Controls
 
-Desktop: WASD/arrows walk, Shift run, Space jump, E talk, Esc leave, 1-4 fast travel, P pause,
+Desktop: WASD/arrows walk, Shift run, Space jump, E talk, Esc leave, 1-4 fast travel,
 R restart (when idle/done), click the ground to walk, mouse wheel to zoom.
 Phone: joystick, tap the ground to walk, jump button, tap a hotbar slot to fast travel, pinch to zoom.
-Walking onto the fountain (or "Start now") starts the mock run. Walking into a yard (4.4 m from the robot) shows a "Talk to ..." prompt; the dialog opens only when the player presses E or taps it.
+Walking onto the fountain (or "Give a task") opens the task window. Walking into a yard (4.4 m from the robot) shows a "Talk to ..." prompt; the dialog opens only when the player presses E or taps it.
 
 ## Event contract (summary; full version in docs/EVENTS.md)
 
@@ -165,20 +170,27 @@ Walking onto the fountain (or "Start now") starts the mock run. Walking into a y
   "tool": { "name": "web_search", "args": "q=\"EV sales\"" }, "text": "Searching the web…", "tokens": 120 }
 ```
 Types: `run_start`, `agent_start`, `thinking`, `tool_call`, `tool_result`, `error`, `agent_done`,
-`handoff` (`from`, `to`, `payload.file`), `run_done`.
+`handoff` (`from`, `to`, `payload.file`), `run_done` (optional `report` Markdown).
+Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `/ws/chat` (see `routers/chat.py`).
 
 ## Status
 
 Done:
 - Walkable playground frontend: island, 4 stations, character, pushable props, follow camera
   (swings to a side view in yards), occluder hiding, event effects, full HUD, mobile controls.
-- Tested in headless Chromium on desktop (1280x800) and iPhone 13 portrait: full mock run plays
-  to the end with no page errors. A test of the fountain start, ball pushing and landscape phone
-  was interrupted before it finished, so re-check those on a real phone.
+- Backend: accounts (JWT), live agent runs (LangGraph + Groq, `/ws/run`), streaming agent chat (`/ws/chat`).
+  Verified with a real Groq key from a script: chat reply streams, a full 4-agent run finishes in ~13 s.
+- Frontend: demo run removed; the fountain / "Give a task" opens a task window; dialog has a chat box;
+  event feed hidden on small screens (the quest card already shows the latest event).
+- NOT yet tested in a real browser after these changes (fountain -> task -> run, chat box, logout mid-run).
+  Earlier versions were tested in headless Chromium on desktop and iPhone 13 portrait; re-check on a real phone.
+- Groq model: `llama-3.3-70b-versatile` was gone from our account, so the default is `openai/gpt-oss-120b`
+  (a reasoning model: it spends part of max_tokens on thinking, so keep token limits generous).
 
 Next ideas (not started):
-1. Agent runner in the backend: LangGraph graph with these 4 agents + Groq, streaming the events above
-   through the existing login-protected `/ws/run` socket.
+1. Real tools for the agents (web search for the Researcher, sandboxed Python for the Analyst), a better
+   Markdown renderer for reports (bold, bullets, `---` show as raw symbols today), per-user run limits
+   (anyone with an account can use our Groq quota), saved run history.
 2. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
    actions (idle, walk, thinking, error, celebrate) played with drei `useAnimations`.
 3. Sound (footsteps, plane whoosh, error siren), a light/dark or day/night toggle, run history and replay.
@@ -192,4 +204,4 @@ Known warnings: "THREE.Clock deprecated" comes from inside R3F; safe to ignore.
   in simple everyday English first, then the mechanics. Casual, direct, no filler.
 - Clean, well-commented code. Keep the "world only reacts to the store" rule.
 - Original art direction: don't recreate Bruno Simon's site (no car, no copied scenes or look).
-- Mock data in `mockRun.js` is sample/demo data, labelled as such in the report.
+- The demo/mock run was removed on purpose: every run is a real task typed by the user.

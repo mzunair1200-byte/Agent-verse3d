@@ -1,7 +1,9 @@
 // RPG-style dialog: opens when you ask to talk (E / tap the prompt) in an agent's yard.
 // The agent "speaks" its latest reasoning line with a typewriter effect,
 // shows the tool in its hand and its recent work log.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../auth/useAuth.js';
+import { useChat } from '../chat/useChat.js';
 import { AGENTS, STATUS_LABEL } from '../data/agents.js';
 import { useRun } from '../store/useRun.js';
 import { IS_TOUCH } from '../input/input.js';
@@ -22,6 +24,68 @@ const IDLE_LINES = {
   idle: 'Beep boop. Nothing to do yet. Start a run at the fountain!',
   waiting: 'Waiting for my turn. I will start when work is handed to me.',
 };
+
+// Chat with this agent. Needs a login (the backend talks to the language model for you).
+function ChatBox({ id, name, context }) {
+  const user = useAuth((s) => s.user);
+  const openAuth = useAuth((s) => s.openAuth);
+  const messages = useChat((s) => s.chats[id]);
+  const busy = useChat((s) => s.busy);
+  const send = useChat((s) => s.send);
+  const [text, setText] = useState('');
+  const listRef = useRef(null);
+
+  // Keep the newest message in view while the answer types in.
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  if (!user) {
+    return (
+      <div className="chat chat-locked">
+        <span>💬 Log in to chat with {name}.</span>
+        <button className="btn small" onClick={() => openAuth('login', { reason: `Chatting with ${name} needs an account.` })}>
+          Log in
+        </button>
+      </div>
+    );
+  }
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!text.trim() || busy) return;
+    send(id, text, context);
+    setText('');
+  };
+
+  return (
+    <div className="chat">
+      {messages.length > 0 && (
+        <div className="chat-list" ref={listRef}>
+          {messages.map((m, i) => (
+            <p key={i} className={`bubble ${m.role}`}>
+              {m.text || <span className="typing">…</span>}
+            </p>
+          ))}
+        </div>
+      )}
+      <form className="chat-form" onSubmit={submit}>
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={`Ask ${name} something…`}
+          maxLength={600}
+          enterKeyHint="send"
+          aria-label={`Message ${name}`}
+        />
+        <button className="btn primary small" disabled={!text.trim() || !!busy}>
+          Send
+        </button>
+      </form>
+    </div>
+  );
+}
 
 export default function Dialog() {
   const id = useRun((s) => s.dialog);
@@ -73,6 +137,8 @@ export default function Dialog() {
           ))}
         </div>
       )}
+
+      <ChatBox id={id} name={a.name} context={agent.line} />
 
       <div className="dlg-foot">
         <small>{IS_TOUCH ? 'Walk away to leave' : 'Walk away or press Esc to leave'}</small>
