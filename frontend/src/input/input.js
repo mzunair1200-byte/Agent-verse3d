@@ -21,9 +21,7 @@ export const input = {
 export const live = { player: { x: -3.5, z: 4.5, ry: 0.6 } };
 
 // Phones and tablets: a coarse pointer, or a touch screen on a small display.
-export const IS_TOUCH =
-  typeof window !== 'undefined' &&
-  (window.matchMedia?.('(pointer: coarse)').matches || ('ontouchstart' in window && window.innerWidth < 1024));
+export { IS_TOUCH } from './device.js';
 
 export function useKeyboard() {
   useEffect(() => {
