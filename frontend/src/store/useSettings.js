@@ -4,7 +4,7 @@
 // these choices belong to the player, not to a run. Sound and quality are
 // saved in localStorage so they survive a page reload.
 import { create } from 'zustand';
-import { IS_TOUCH } from '../input/input.js';
+import { IS_TOUCH } from '../input/device.js';
 
 const KEY = 'av_settings';
 
