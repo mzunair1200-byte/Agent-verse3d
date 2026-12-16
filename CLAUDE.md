@@ -118,6 +118,7 @@ frontend/
     data/agents.js        AGENTS, AGENT_IDS, STATUS_LABEL
     events/schema.js      event types, describe(ev) (one sentence per event), eventColor(ev)
     events/bus.js         tiny pub/sub for one-off effects
+    audio/sound.js        all sound effects + music, synthesized; listens to the bus
     events/socket.js      submitTask(): opens /ws/run, sends the task, feeds events to the store
     chat/useChat.js       chat with an agent over /ws/chat (streamed reply)
     ui/TaskModal.jsx      "What should the agents work on?" window
@@ -194,21 +195,26 @@ Done:
   Verified with a real Groq key from a script: chat reply streams, a full 4-agent run finishes in ~13 s.
 - Frontend: demo run removed; the fountain / "Give a task" opens a task window; dialog has a chat box;
   event feed hidden on small screens (the quest card already shows the latest event).
-- NOT yet tested in a real browser after these changes (fountain -> task -> run, chat box, logout mid-run).
-  Earlier versions were tested in headless Chromium on desktop and iPhone 13 portrait; re-check on a real phone.
+- Tested in headless desktop Chrome with a faked LLM (Dec 2026): fountain -> sign up -> task -> run -> report, chat,
+  My runs, failed run, logout mid-run. Still to do: a browser run with a real Groq key, and a real phone.
+- A `run_done` without a `report` means the run failed (`runFailed` in `events/schema.js`, `failed` in the store).
 - Groq model: `llama-3.3-70b-versatile` was gone from our account, so the default is `openai/gpt-oss-120b`
   (a reasoning model: it spends part of max_tokens on thinking, so keep token limits generous).
-- Options and help panel (idea 1): Menu button / H. Sound flag is stored but nothing plays sound yet (idea 4).
+- Options and help panel (idea 1): Menu button / H. Sound on/off controls effects and music.
   Quality low = no sun shadows, no falling leaves, smaller confetti, dpr capped at 1 (phones default to low).
   "I'm stuck" sets `input.respawn`; `stepPlayer` moves the player to `SPAWN` (`world/layout.js`).
 - Better reports (idea 2): the report renderer handles bold, italic, code, links (http/https only), lists, ---, quotes, code blocks.
+
+- Sound (idea 4): `audio/sound.js` synthesizes everything with Web Audio (no audio files): footsteps, jump, land, travel,
+  plane whoosh, chimes, error siren, end jingles, music loop. It only listens to the bus; it starts on the first
+  click/key (browser rule) and is suspended while sound is off or the tab is hidden.
 
 - Run history (idea 3): table `runs` (task, status running/done/error/stopped, report, error, tokens, seconds).
   `/ws/run` records each run; `run_start` carries `run_id`. "My runs" in the account row lists, opens and deletes runs.
   Times are returned as UTC (SQLite drops the zone; `schemas.RunSummary.as_utc` adds it back).
   The table is created by `create_all` on startup; there are no migrations yet (fine while only new tables are added).
 
-Next ideas (1-3 done, rest not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
+Next ideas (1-4 done, rest not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
 Suggested order (not decided yet): 1 and 2 first because they are small and useful, then the rest.
 1. Options and help panel: sound on/off, quality setting (low turns off some effects), an "I'm stuck" respawn
    button, and a controls list that can be opened any time (today controls show only on the start screen).

@@ -94,10 +94,19 @@ kbd {
 .hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
 .hud > * { pointer-events: auto; }
 
-.quest {
+/* Left column: quest card with the event feed under it, so they can never overlap. */
+.hud > .left-col {
   position: absolute;
   top: calc(var(--gap) + var(--sa-t));
   left: calc(var(--gap) + var(--sa-l));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  pointer-events: none; /* empty space must not block clicks on the island */
+}
+.left-col > * { pointer-events: auto; }
+
+.quest {
   width: 300px;
   padding: 12px 14px 14px;
 }
@@ -120,9 +129,6 @@ kbd {
 .minimap { border-radius: 50%; border: var(--edge); box-shadow: var(--pop); background: #6ec3e6; }
 
 .feed {
-  position: absolute;
-  left: calc(var(--gap) + var(--sa-l));
-  top: 200px;
   width: 300px;
   padding: 10px 12px;
   font-size: 13px;

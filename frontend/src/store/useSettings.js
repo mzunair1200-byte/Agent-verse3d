@@ -19,7 +19,7 @@ function load() {
 const saved = load();
 
 export const useSettings = create((set, get) => ({
-  // Sound on/off. Nothing plays sounds yet (next idea #4); the sound code will read this flag.
+  // Sound effects and music on/off (read by audio/sound.js).
   sound: saved.sound ?? true,
   // 'high' or 'low'. Low turns off sun shadows, falling leaves and some confetti,
   // and keeps the render resolution lower. Phones start on low.

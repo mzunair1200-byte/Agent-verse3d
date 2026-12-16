@@ -32,7 +32,7 @@ There is also `/ws/chat?token=...` for chatting with one agent (see `backend/app
 | `error` | `agent`, `text`, optional `tool: {name}` | Red eyes, error toast; the lab catches fire |
 | `agent_done` | `agent`, `text` | Celebrate pose, green check marker |
 | `handoff` | `from`, `to`, `payload: {file}` | Paper plane carrying `file` flies between buildings; fountain version +1 |
-| `run_done` | optional `text`, optional `report` (Markdown) | Confetti, "Run complete!" banner, report button |
+| `run_done` | optional `text`, optional `report` (Markdown) | With a `report`: confetti, "Run complete!" banner, report button. Without one the run counts as failed: "Run stopped", no confetti |
 
 ## Example
 

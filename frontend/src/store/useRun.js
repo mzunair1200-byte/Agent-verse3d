@@ -8,7 +8,7 @@
 import { create } from 'zustand';
 import { AGENT_IDS } from '../data/agents.js';
 import { useAuth } from '../auth/useAuth.js';
-import { describe, eventColor } from '../events/schema.js';
+import { describe, eventColor, runFailed } from '../events/schema.js';
 import { bus } from '../events/bus.js';
 
 const freshAgents = () =>
@@ -17,6 +17,7 @@ const freshAgents = () =>
 // Everything that resets when a run (re)starts.
 const freshRun = () => ({
   phase: 'idle', // idle | running | paused | done
+  failed: false, // the run ended without a report (an agent hit an error)
   t: 0, // seconds since the run started (from the latest event)
   agents: freshAgents(),
   feed: [], // latest events for the side feed
@@ -72,6 +73,7 @@ function applyEvent(d, ev) {
       break;
     case 'run_done':
       d.phase = 'done';
+      d.failed = runFailed(ev);
       if (ev.report) d.liveReport = ev.report;
       break;
     default:
@@ -91,6 +93,7 @@ const draftOf = (s) => ({
   toast: s.toast,
   liveReport: s.liveReport,
   phase: s.phase,
+  failed: s.failed,
   t: s.t,
 });
 
