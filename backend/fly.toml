@@ -30,3 +30,6 @@ primary_region = 'iad'
 # Store the database on that disk (4 slashes = absolute path /data/agentverse.db).
 [env]
   AV_DATABASE_URL = 'sqlite:////data/agentverse.db'
+
+  # Which web pages may call this API: the game on Vercel, and the dev server on a laptop.
+  AV_CORS_ORIGIN_REGEX = '^(https://agent-verse3d\.vercel\.app|http://localhost:5173)$'
