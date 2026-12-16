@@ -5,14 +5,15 @@ address...) and says "wait" once there are too many. Everyone shares one Groq ke
 there are two limits on runs and chats: one per user, and one for the whole site.
 
 The counts live in memory. That is enough because the backend runs as ONE process; they
-start again from zero when it restarts.
+start again from zero when it restarts. On Vercel there can be several processes, each with
+its own counts, so there the limits are only approximate.
 """
 import time
 from collections import deque
 
 from fastapi import HTTPException, Request, status
 
-from .config import settings
+from .config import ON_VERCEL, settings
 
 MINUTE, HOUR, DAY = 60, 3600, 86400
 EVERYONE = "everyone"  # the key for site-wide limits
@@ -64,6 +65,9 @@ def how_long(seconds: float) -> str:
 
 
 def client_ip(request: Request) -> str:
+    # On Vercel the direct caller is Vercel's proxy. It always overwrites x-real-ip, so visitors can't fake it.
+    if ON_VERCEL and (ip := request.headers.get("x-real-ip")):
+        return ip
     return request.client.host if request.client else "unknown"
 
 

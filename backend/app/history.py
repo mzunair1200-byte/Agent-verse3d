@@ -9,7 +9,7 @@ The Recorder opens a short database session for each write instead of holding on
 for the whole run, so a slow run never keeps the database busy.
 """
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import update
 
@@ -63,12 +63,15 @@ class Recorder:
             db.commit()
 
 
-def mark_interrupted() -> None:
-    """On server start: runs still marked "running" were cut off by a restart."""
+def mark_interrupted(older_than: timedelta = timedelta(0)) -> None:
+    """On server start: runs still marked "running" were cut off by a restart.
+
+    `older_than` spares newer runs, for hosts where another copy of the backend may still be working on them.
+    """
     with SessionLocal() as db:
         db.execute(
             update(Run)
-            .where(Run.status == "running")
+            .where(Run.status == "running", Run.created_at <= datetime.now(timezone.utc) - older_than)
             .values(status="stopped", error="The server restarted during this run.")
         )
         db.commit()

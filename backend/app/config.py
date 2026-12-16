@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # the backend/ folder
+# Vercel sets VERCEL=1. There the disk is read-only and several copies of the backend can run at once.
+ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 
 def _load_dotenv() -> None:
@@ -30,6 +32,8 @@ def _secret_key() -> str:
     key = os.environ.get("AV_SECRET_KEY")
     if key:
         return key
+    if ON_VERCEL:
+        raise RuntimeError("Set AV_SECRET_KEY in the Vercel project's environment variables (see README).")
     path = BASE_DIR / ".secret_key"
     if path.exists():
         return path.read_text(encoding="utf-8").strip()
@@ -43,7 +47,10 @@ def _number(name: str, default: int) -> int:
 
 
 def _database_url() -> str:
-    url = os.environ.get("AV_DATABASE_URL") or "sqlite:///./agentverse.db"
+    # DATABASE_URL is the name hosts use when you connect a PostgreSQL database to the project.
+    url = os.environ.get("AV_DATABASE_URL") or os.environ.get("DATABASE_URL") or "sqlite:///./agentverse.db"
+    if ON_VERCEL and url.startswith("sqlite"):
+        raise RuntimeError("Vercel can't keep a SQLite file. Connect a PostgreSQL database (see README).")
     # Relative SQLite paths are relative to backend/, not to wherever uvicorn was started.
     if url.startswith("sqlite:///./"):
         url = f"sqlite:///{(BASE_DIR / url.removeprefix('sqlite:///./')).as_posix()}"

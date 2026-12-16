@@ -111,6 +111,24 @@ def test_socket_from_another_website_is_refused(client, token):
         assert start(ws)["type"] == "run_done"
 
 
+def test_socket_from_our_own_address_is_accepted(client, token):
+    with client.websocket_connect("/ws/run", headers={"Origin": "https://testserver"}) as ws:
+        ws.send_json({"type": "auth", "token": token})
+        assert start(ws)["type"] == "run_done"
+
+
+def test_vercel_needs_a_real_database_and_secret(monkeypatch):
+    monkeypatch.setattr(config, "ON_VERCEL", True)
+    for name in ("AV_DATABASE_URL", "DATABASE_URL", "AV_SECRET_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(RuntimeError):
+        config._database_url()
+    with pytest.raises(RuntimeError):
+        config._secret_key()
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@host/db")
+    assert config._database_url() == "postgresql+psycopg://u:p@host/db"
+
+
 def test_token_in_the_address_is_not_accepted(client, token):
     with client.websocket_connect(f"/ws/run?token={token}") as ws:
         ws.send_json({"type": "start", "task": "x"})
