@@ -18,6 +18,7 @@ export function buildIsland(root, colliders, lite) {
 
   // --- sea, foam rings, sand, grass, plaza -------------------------------
   add(root, new THREE.CircleGeometry(260, 64), '#6ec3e6', { rx: -Math.PI / 2, y: -1.3, cast: false });
+  const ground = []; // the discs that grow during the opening (reveal.js)
   for (const [dr, o] of [[0, 0.9], [1.8, 0.45], [4.2, 0.2]]) {
     const r = ISLAND.foam + dr;
     const ring = new THREE.Mesh(
@@ -26,10 +27,15 @@ export function buildIsland(root, colliders, lite) {
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -1.25;
+    ring.userData = { radius: r, flat: true };
     root.add(ring);
+    ground.push(ring);
   }
-  add(root, new THREE.CylinderGeometry(ISLAND.sand, ISLAND.sand + 0.6, 1.2, 96), '#f3d9a0', { y: -1.0 });
-  add(root, new THREE.CylinderGeometry(ISLAND.grass, ISLAND.grass + 0.8, 1.0, 96), '#7cc95e', { y: -0.5 });
+  const sand = add(root, new THREE.CylinderGeometry(ISLAND.sand, ISLAND.sand + 0.6, 1.2, 96), '#f3d9a0', { y: -1.0 });
+  const grass = add(root, new THREE.CylinderGeometry(ISLAND.grass, ISLAND.grass + 0.8, 1.0, 96), '#7cc95e', { y: -0.5 });
+  sand.userData.radius = ISLAND.sand;
+  grass.userData.radius = ISLAND.grass;
+  ground.push(sand, grass);
   add(root, new THREE.CylinderGeometry(PLAZA_R, PLAZA_R, 0.12, 48), '#efe4cc', { y: 0.06 });
   add(root, new THREE.TorusGeometry(PLAZA_R, 0.12, 6, 48), '#d6c6a6', { rx: Math.PI / 2, y: 0.1 });
 
@@ -37,9 +43,11 @@ export function buildIsland(root, colliders, lite) {
   for (let i = 0; i < (lite ? 10 : 18); i++) {
     const a = rnd() * 6.28;
     const r = 8 + rnd() * 22;
-    add(root, new THREE.CircleGeometry(2 + rnd() * 3, 20), rnd() < 0.5 ? '#74c257' : '#86d066', {
+    const size = 2 + rnd() * 3;
+    const patch = add(root, new THREE.CircleGeometry(size, 20), rnd() < 0.5 ? '#74c257' : '#86d066', {
       x: Math.cos(a) * r, y: 0.012, z: Math.sin(a) * r, rx: -Math.PI / 2, cast: false,
     });
+    patch.userData.pad = size;
   }
 
   // --- stepping-stone paths + lamp posts to each station ----------------
@@ -134,6 +142,7 @@ export function buildIsland(root, colliders, lite) {
   {
     const [x, z] = SPOTS.pond;
     const g = new THREE.Group();
+    g.userData.pad = 3.5;
     g.position.set(x, 0, z);
     root.add(g);
     add(g, lumpy(3, { detail: 3, amt: 0.08, freq: 2, squash: [1, 0.02, 0.85] }), '#4fb3dc', { y: 0.02, cast: false });
@@ -340,5 +349,5 @@ export function buildIsland(root, colliders, lite) {
   add(dock, new THREE.BoxGeometry(1.4, 0.6, 3.0), '#e85d5d', { x: 2.2, y: -0.9, z: 4.8, outline: 0.04 });
   add(dock, new THREE.BoxGeometry(1.1, 0.12, 2.6), '#f7e7c6', { x: 2.2, y: -0.55, z: 4.8 });
 
-  return { crystal, props: occluders, clouds, sway };
+  return { crystal, props: occluders, clouds, sway, ground };
 }

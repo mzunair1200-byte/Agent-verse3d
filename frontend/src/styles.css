@@ -398,6 +398,8 @@ kbd {
   background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.15), rgba(43, 36, 64, 0.45));
   overflow-y: auto;
 }
+/* Wide screens: the card stands on the left, so you can see your character on the plaza. */
+@media (min-width: 1000px) { .start { justify-items: start; padding-left: 6vw; } }
 .start-card { width: min(460px, 100%); padding: 24px 24px 18px; text-align: center; animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
 .logo { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; }
 .logo span { color: var(--brand); }

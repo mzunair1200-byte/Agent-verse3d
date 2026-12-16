@@ -30,6 +30,10 @@ export function initSound() {
   bus.on('land', () => noise({ from: 260, dur: 0.12, vol: 0.3 }));
   bus.on('travel', () => noise({ from: 500, to: 2400, dur: 0.25, vol: 0.16, type: 'bandpass' }));
 
+  // The opening: a long whoosh while the island grows, then one rising note per building.
+  bus.on('reveal', () => noise({ from: 250, to: 2200, dur: 2, vol: 0.3, type: 'bandpass' }));
+  bus.on('building_up', (i) => notes([[523, 587, 659, 784][i]], 0.12));
+
   bus.on('run_start', () => notes([523, 659, 784], 0.09));
   bus.on('handoff', () => noise({ from: 600, to: 2600, dur: 0.9, vol: 0.3, type: 'bandpass' }));
   bus.on('handoff_landed', () => notes([880, 1175], 0.08));
@@ -106,6 +110,7 @@ function noise({ from, to = from, dur, vol, type = 'lowpass' }) {
   const t = ctx.currentTime;
   const src = ctx.createBufferSource();
   src.buffer = hiss;
+  src.loop = true; // the hiss is 1 second long, some sounds are longer
   const filter = ctx.createBiquadFilter();
   filter.type = type;
   filter.frequency.setValueAtTime(from, t);

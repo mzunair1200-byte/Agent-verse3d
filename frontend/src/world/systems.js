@@ -91,7 +91,8 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   }
 
   // 2. Fast travel (keys 1-4 or hotbar tap): hop to the front of that station.
-  if (input.travel) {
+  //    During the opening it waits until the buildings are there.
+  if (input.travel && !w.reveal.active) {
     const st = w.stations[input.travel];
     input.travel = null;
     if (st) {
@@ -527,7 +528,7 @@ export function stepCamera(w, camera, dt, portrait) {
   const b = w.body;
   const target = tmp.set(b.x, 1.2 + b.y * 0.4, b.z);
   let off = OFF;
-  let dist = (portrait ? 26 : 20) * input.zoom;
+  let dist = (portrait ? 26 : 20) * input.zoom * w.reveal.zoom;
   let look = target;
   let occludeTo = null; // also keep this point (the robot we talk to) visible
 
