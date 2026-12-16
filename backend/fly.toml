@@ -19,3 +19,14 @@ primary_region = 'iad'
   memory = '256mb'
   cpu_kind = 'shared'
   cpus = 1
+
+# Persistent disk for the SQLite database. Without it, every deploy or restart
+# wipes all users and run history. Create it once before deploying:
+#   fly volumes create agentverse_data --region iad --size 1
+[mounts]
+  source = 'agentverse_data'
+  destination = '/data'
+
+# Store the database on that disk (4 slashes = absolute path /data/agentverse.db).
+[env]
+  AV_DATABASE_URL = 'sqlite:////data/agentverse.db'
