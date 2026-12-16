@@ -38,11 +38,19 @@ def _secret_key() -> str:
     return key
 
 
+def _number(name: str, default: int) -> int:
+    return int(os.environ.get(name) or default)
+
+
 def _database_url() -> str:
     url = os.environ.get("AV_DATABASE_URL") or "sqlite:///./agentverse.db"
     # Relative SQLite paths are relative to backend/, not to wherever uvicorn was started.
     if url.startswith("sqlite:///./"):
         url = f"sqlite:///{(BASE_DIR / url.removeprefix('sqlite:///./')).as_posix()}"
+    # Hosts hand out postgres:// addresses; SQLAlchemy also wants to know the driver (psycopg 3).
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+psycopg://" + url.removeprefix(prefix)
     return url
 
 
@@ -58,6 +66,12 @@ class Settings:
     # just tell you the key is missing.
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    # Daily limits (0 = no limit). Everyone shares one Groq key, and a free account allows about
+    # 100 requests a day: a run uses 4 or more, a chat message 1.
+    runs_per_user: int = 5
+    runs_total: int = 15
+    chats_per_user: int = 15
+    chats_total: int = 40
     jwt_algorithm: str = "HS256"
 
 
@@ -70,4 +84,8 @@ settings = Settings(
     or r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$",
     groq_api_key=os.environ.get("GROQ_API_KEY", "").strip(),
     groq_model=os.environ.get("AV_GROQ_MODEL") or "openai/gpt-oss-120b",
+    runs_per_user=_number("AV_RUNS_PER_USER", 5),
+    runs_total=_number("AV_RUNS_TOTAL", 15),
+    chats_per_user=_number("AV_CHATS_PER_USER", 15),
+    chats_total=_number("AV_CHATS_TOTAL", 40),
 )

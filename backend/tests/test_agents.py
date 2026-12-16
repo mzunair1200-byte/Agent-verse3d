@@ -1,5 +1,6 @@
 """Chat + live-run tests. The LLM is replaced by a fake, so no API key or internet is needed."""
 import pytest
+from conftest import socket
 
 from app import llm
 
@@ -25,7 +26,7 @@ def fake_llm(monkeypatch):
 
 
 def test_chat_streams_reply(client, token, fake_llm):
-    with client.websocket_connect(f"/ws/chat?token={token}") as ws:
+    with socket(client, "/ws/chat", token) as ws:
         ws.send_json({"agent": "planner", "text": "hi"})
         assert ws.receive_json() == {"type": "chunk", "agent": "planner", "text": "Beep "}
         assert ws.receive_json()["text"] == "boop."
@@ -33,7 +34,7 @@ def test_chat_streams_reply(client, token, fake_llm):
 
 
 def test_chat_ignores_unknown_agent_and_empty_text(client, token, fake_llm):
-    with client.websocket_connect(f"/ws/chat?token={token}") as ws:
+    with socket(client, "/ws/chat", token) as ws:
         ws.send_json({"agent": "hacker", "text": "hi"})
         ws.send_json({"agent": "writer", "text": "   "})
         ws.send_json({"agent": "writer", "text": "real"})
@@ -46,18 +47,18 @@ def test_chat_reports_llm_error(client, token, monkeypatch):
         yield  # pragma: no cover  (makes this an async generator)
 
     monkeypatch.setattr(llm, "stream", broken)
-    with client.websocket_connect(f"/ws/chat?token={token}") as ws:
+    with socket(client, "/ws/chat", token) as ws:
         ws.send_json({"agent": "analyst", "text": "hi"})
         assert ws.receive_json() == {"type": "error", "agent": "analyst", "text": "no key"}
 
 
 def test_chat_requires_login(client):
-    with client.websocket_connect("/ws/chat?token=bad") as ws:
+    with socket(client, "/ws/chat", "bad") as ws:
         assert ws.receive()["code"] == 4401
 
 
 def test_run_streams_full_workflow(client, token, fake_llm):
-    with client.websocket_connect(f"/ws/run?token={token}") as ws:
+    with socket(client, "/ws/run", token) as ws:
         ws.send_json({"type": "start", "task": "EV market"})
         events = []
         while True:
@@ -77,7 +78,7 @@ def test_run_reports_error_then_stops(client, token, monkeypatch):
         raise llm.LLMError("Groq rate limit reached.")
 
     monkeypatch.setattr(llm, "complete", broken)
-    with client.websocket_connect(f"/ws/run?token={token}") as ws:
+    with socket(client, "/ws/run", token) as ws:
         ws.send_json({"type": "start", "task": "x"})
         types = []
         while True:
@@ -94,7 +95,7 @@ PAGE = "https://example.com/ev"
 
 
 def run(client, token, task="EV market"):
-    with client.websocket_connect(f"/ws/run?token={token}") as ws:
+    with socket(client, "/ws/run", token) as ws:
         ws.send_json({"type": "start", "task": task})
         events = []
         while not events or events[-1]["type"] != "run_done":

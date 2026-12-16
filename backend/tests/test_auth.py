@@ -1,4 +1,5 @@
 import pytest
+from conftest import socket
 from starlette.websockets import WebSocketDisconnect
 
 USER = {"username": "zunair", "email": "Zunair@Example.com", "password": "correct-horse"}
@@ -71,12 +72,12 @@ def test_expired_token_rejected(client, monkeypatch):
 
 
 def test_live_socket_needs_login(client):
-    with client.websocket_connect("/ws/run") as ws:
+    with socket(client, "/ws/run", None) as ws:
         with pytest.raises(WebSocketDisconnect) as e:
             ws.receive_text()
         assert e.value.code == 4401
     token = signup(client).json()["access_token"]
-    with client.websocket_connect(f"/ws/run?token={token}") as ws:
+    with socket(client, "/ws/run", token) as ws:
         ws.send_text("ping")  # accepted and kept open
 
 

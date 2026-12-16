@@ -61,7 +61,7 @@ Local project root on Zunair's Windows laptop: `E:\web semester project\Agent-ve
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
-.venv\Scripts\python -m pytest -q                                                    # 30 tests (auth, chat, runner, run history; the LLM is faked, no key needed)
+.venv\Scripts\python -m pytest -q                                                    # 40 tests (auth, chat, runner, run history; the LLM is faked, no key needed)
 
 # frontend
 cd frontend
@@ -99,7 +99,7 @@ React HUD (ui/*) subscribes to small slices of the store.
 
 There is no demo run any more. Walking around the island is open to everyone. **Giving the agents a task** (fountain,
 "Give a task", R) and **chatting with an agent** need an account: the Log in / Sign up window opens first. Token: JWT in localStorage (`av_token`), sent as
-`/ws/run?token=...` (browsers can't set WebSocket headers). The backend closes with code **4401** on a
+the first WebSocket message `{type:"auth", token}` (never in the URL: URLs end up in logs; see `deps.open_socket`). The backend closes with code **4401** on a
 bad/expired token; the frontend logs out and asks again. Endpoints: `POST /auth/signup`, `POST /auth/login`
 (username or email), `GET /auth/me` (Bearer). Run history: `GET /runs`, `GET /runs/{id}`, `DELETE /runs/{id}`
 (only your own runs; someone else's id answers 404). Protect new routes with `Depends(get_current_user)`.
@@ -158,7 +158,9 @@ backend/
   app/db.py, models.py    SQLAlchemy + SQLite, User and Run tables
   app/schemas.py          request/response models (validation)
   app/security.py         bcrypt hashing, JWT create/verify
-  app/deps.py             get_current_user (Bearer), user_from_token
+  app/deps.py             get_current_user (Bearer), user_from_token, open_socket (WebSocket login + Origin check)
+  app/limits.py           daily run/chat limits, login and signup rate limits (in memory, so ONE worker only)
+  Dockerfile              container for hosting (see README, "Hosting")
   app/routers/auth.py     /auth/signup, /auth/login, /auth/me
   app/routers/live.py     /ws/run (token required; starts a run on {type:"start", task})
   app/routers/chat.py     /ws/chat (token required; streamed chat with one agent)
@@ -231,12 +233,12 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
 4. Sound: footsteps, paper plane whoosh, error siren, a short music loop (CC0 music is available).
 5. Real agent tools: web search for the Researcher is done; still to do: sandboxed
    Python for the Analyst.
-6. Per-user run limit (anyone with an account can use our Groq quota today).
+6. Done: limits per user and for the whole site (`app/limits.py`, numbers in `backend/.env`).
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
 8. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
    actions (idle, walk, thinking, error, celebrate) played with drei `useAnimations`.
 9. A light/dark or day/night toggle.
-10. Hosting: Netlify/Vercel or GitHub Pages from `frontend/dist`.
+10. Hosting: the repo is ready (README, "Hosting"); not deployed yet, and PostgreSQL and the Docker image are untested.
 
 Known warnings: "THREE.Clock deprecated" comes from inside R3F; safe to ignore.
 

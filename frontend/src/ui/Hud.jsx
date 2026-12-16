@@ -37,6 +37,7 @@ function QuestCard() {
   const phase = useRun((s) => s.phase);
   const link = useRun((s) => s.link);
   const failed = useRun((s) => s.failed);
+  const notice = useRun((s) => s.notice);
   const last = useRun((s) => s.last);
   const openTask = useRun((s) => s.openTask);
   const hasReport = useRun((s) => !!s.liveReport);
@@ -44,6 +45,7 @@ function QuestCard() {
 
   let quest;
   if (phase === 'running') quest = last ? describe(last) : 'Starting the agents…';
+  else if (notice) quest = notice;
   else if (failed) quest = 'The run stopped because of an error. Try again with a new task.';
   else if (phase === 'done') quest = 'Run complete! Read the report.';
   else if (link === 'error' || link === 'disconnected') quest = "Can't reach the backend. Is it running?";

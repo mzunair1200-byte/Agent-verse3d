@@ -2,13 +2,16 @@
 
 The FastAPI backend sends one JSON object per WebSocket message. The frontend
 (`frontend/src/store/useRun.js`) applies each event to its state and plays the matching effect.
-The frontend connects to `/ws/run?token=<JWT>` when you give the agents a task.
+The frontend connects to `/ws/run` when you give the agents a task.
 
 ## Client → server
 
-`{ "type": "start", "task": "..." }` (task max 500 chars). One run at a time per connection; the socket stays open for the next task.
+`{ "type": "start", "task": "..." }` (task max 500 chars). One run at a time per user; the socket stays open for the next task.
 
-There is also `/ws/chat?token=...` for chatting with one agent (see `backend/app/routers/chat.py`).
+On both sockets the first message must be `{ "type": "auth", "token": "<JWT>" }` (within 10 seconds).
+If a run may not start (daily limit, or one is already going), the answer is `{ "type": "rejected", "text": "why" }`.
+
+There is also `/ws/chat` for chatting with one agent (see `backend/app/routers/chat.py`).
 
 ## Common fields
 

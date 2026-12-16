@@ -1,5 +1,6 @@
 """Run history tests: live runs are saved per user and can be listed, opened and deleted."""
 import pytest
+from conftest import socket
 
 from app import llm
 from app.db import SessionLocal
@@ -18,7 +19,7 @@ def signup(client, user) -> dict:
 def run_to_end(client, headers, task: str) -> list[dict]:
     token = headers["Authorization"].split()[1]
     events = []
-    with client.websocket_connect(f"/ws/run?token={token}") as ws:
+    with socket(client, "/ws/run", token) as ws:
         ws.send_json({"type": "start", "task": task})
         while True:
             events.append(ws.receive_json())

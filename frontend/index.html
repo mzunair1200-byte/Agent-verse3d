@@ -10,9 +10,23 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <style>
+      .splash { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; background: #7cc4f5; color: #2b2440; font: 700 16px 'Nunito', system-ui, sans-serif; }
+      .splash b { font: 700 30px 'Fredoka', system-ui, sans-serif; }
+      .splash i { width: 52px; height: 52px; border-radius: 50%; background: #4ade80; border: 4px solid #2b2440; animation: hop 0.6s ease-in-out infinite alternate; }
+      @keyframes hop { to { transform: translateY(-18px); } }
+      @media (prefers-reduced-motion: reduce) { .splash i { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown while the 3D and physics code downloads (about 2 MB). React replaces it. -->
+      <div class="splash" role="status">
+        <i></i>
+        <b>AgentVerse 3D</b>
+        <span id="splash-text">Loading the island…</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
