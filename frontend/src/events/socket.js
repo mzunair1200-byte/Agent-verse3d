@@ -1,8 +1,9 @@
 // The live connection to the FastAPI backend (/ws/run).
 //
-// Simple version: you give the agents a task, and we open a WebSocket (if there isn't one yet),
+// Simple version: you give the agents a task, and we open a new WebSocket,
 // send {"type":"start","task":...}, and every message that comes back (one JSON event, see
-// docs/EVENTS.md) goes straight into the store. The socket stays open for the next task.
+// docs/EVENTS.md) goes straight into the store. Every task gets a fresh socket, because Vercel
+// closes each one after 5 minutes and an old one could be cut off in the middle of a run.
 // A run needs a login: the token is the first message (not in the URL, because URLs end up in server logs).
 import { useRun } from '../store/useRun.js';
 import { useAuth } from '../auth/useAuth.js';
@@ -19,8 +20,7 @@ export function submitTask(task) {
   if (!task || !token || useRun.getState().phase === 'running') return false;
   useRun.getState().beginTask(task);
   const start = JSON.stringify({ type: 'start', task });
-  if (socket && socket.readyState === WebSocket.OPEN) socket.send(start);
-  else connect(token, start);
+  connect(token, start);
   return true;
 }
 

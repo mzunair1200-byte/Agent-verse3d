@@ -30,7 +30,25 @@ Sign up, walk onto the fountain and give the agents a task.
 **Controls:** WASD to walk, Shift to run, Space to jump, E to talk, 1–4 to fast travel, click the ground to walk.
 On phones, use the joystick, tap the ground, and tap the bottom bar to fast travel.
 
-## Hosting
+## Deploy to Vercel (frontend + backend together)
+
+`vercel.json` deploys both folders as one Vercel project on one domain. `/auth`, `/runs`, `/ws` and `/health` go to
+FastAPI; everything else is the game.
+
+1. Push the repo to GitHub and import it in Vercel. Keep **Root Directory** at the repo root (not `frontend`).
+   If the project already exists, change it under Settings.
+2. In the project's **Storage** tab, create a PostgreSQL database (e.g. Neon) and connect it. This adds `DATABASE_URL`.
+3. Under **Settings > Environment Variables** add:
+   - `GROQ_API_KEY`: your key
+   - `AV_SECRET_KEY`: a long random text (`python -c "import secrets; print(secrets.token_urlsafe(48))"`)
+4. Redeploy, then open `https://your-app.vercel.app/health`. It should say `{"ok": true}`.
+
+`VITE_API_URL` and `AV_CORS_ORIGIN_REGEX` are not needed here. Good to know:
+
+- A run is cut off after 5 minutes (`maxDuration`, the most the free plan allows). Normal runs take 1-2 minutes.
+- The daily limits are approximate: they live in memory, and Vercel may run several copies or restart them.
+
+## Hosting the parts separately
 
 **Backend:** any host that runs a Docker image with WebSockets (`backend/Dockerfile`). Set these environment variables:
 

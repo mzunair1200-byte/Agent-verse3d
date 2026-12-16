@@ -3,12 +3,13 @@
 // Where is the backend? By default the same computer as the page, port 8000
 // (so it also works when you open the game on your phone over Wi-Fi).
 // Override with ?api=http://host:8000 or VITE_API_URL at build time.
+// VITE_API_URL=/ means "same address as the page" (used on Vercel, see vercel.json).
 const TOKEN_KEY = 'av_token';
 
 export function apiBase() {
   const q = new URLSearchParams(location.search).get('api');
   const url = q || import.meta.env.VITE_API_URL || `${location.protocol}//${location.hostname}:8000`;
-  return url.replace(/\/$/, '');
+  return new URL(url, location.origin).href.replace(/\/$/, '');
 }
 
 /** The live-mode WebSocket address on the same backend. */

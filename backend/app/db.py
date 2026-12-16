@@ -7,7 +7,11 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from .config import settings
 
 # SQLite needs check_same_thread=False because FastAPI may use a session from another thread.
-_connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+# PostgreSQL: no prepared statements, because hosted databases often sit behind a connection pooler
+# that can give each query a different connection.
+_connect_args = (
+    {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {"prepare_threshold": None}
+)
 # pool_pre_ping: hosted databases close idle connections, so check one still works before using it.
 engine = create_engine(settings.database_url, connect_args=_connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

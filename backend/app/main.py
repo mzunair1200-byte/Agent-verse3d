@@ -5,11 +5,12 @@ Run it (from the backend/ folder):
 API docs: http://localhost:8000/docs
 """
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .config import settings
+from .config import ON_VERCEL, settings
 from .db import init_db
 from .history import mark_interrupted
 from .routers import auth, chat, live, runs
@@ -18,7 +19,8 @@ from .routers import auth, chat, live, runs
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    mark_interrupted()
+    # On Vercel other copies may be mid-run. None can last longer than maxDuration (5 minutes, vercel.json).
+    mark_interrupted(older_than=timedelta(minutes=10 if ON_VERCEL else 0))
     yield
 
 

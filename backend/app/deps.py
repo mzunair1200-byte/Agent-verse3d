@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -35,6 +36,12 @@ UNAUTHORIZED = 4401  # custom close code the frontend understands as "log in aga
 AUTH_SECONDS = 10
 
 
+def origin_allowed(ws: WebSocket, origin: str) -> bool:
+    """Our own address is always fine (frontend and backend on one domain); others must match the setting."""
+    same_site = urlsplit(origin).netloc == ws.headers.get("host")
+    return same_site or re.fullmatch(settings.cors_origin_regex, origin) is not None
+
+
 async def open_socket(ws: WebSocket) -> int | None:
     """Accept a WebSocket and log its user in. Returns the user id, or None if it was closed.
 
@@ -44,7 +51,7 @@ async def open_socket(ws: WebSocket) -> int | None:
     # CORS doesn't cover WebSockets, so check here which website is connecting.
     # Browsers always send Origin; scripts don't, and they still need a token.
     origin = ws.headers.get("origin")
-    if origin and not re.fullmatch(settings.cors_origin_regex, origin):
+    if origin and not origin_allowed(ws, origin):
         await ws.close(code=status.WS_1008_POLICY_VIOLATION)
         return None
     await ws.accept()

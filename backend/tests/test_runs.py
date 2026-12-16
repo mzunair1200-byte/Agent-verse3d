@@ -1,4 +1,5 @@
 """Run history tests: live runs are saved per user and can be listed, opened and deleted."""
+from datetime import timedelta
 import pytest
 from conftest import socket
 
@@ -92,6 +93,14 @@ def test_delete_run(client, fake_llm):
 def test_runs_require_login(client):
     assert client.get("/runs").status_code == 401
     assert client.get("/runs/1").status_code == 401
+
+
+def test_runs_of_other_copies_are_not_marked_stopped(client):
+    h = signup(client, ALICE)
+    rec = Recorder(client.get("/auth/me", headers=h).json()["id"], "still going")
+    mark_interrupted(older_than=timedelta(minutes=10))
+    with SessionLocal() as db:
+        assert db.get(Run, rec.run_id).status == "running"
 
 
 def test_cut_off_runs_are_marked_stopped(client):

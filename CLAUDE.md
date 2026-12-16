@@ -243,7 +243,10 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
 8. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
    actions (idle, walk, thinking, error, celebrate) played with drei `useAnimations`.
 9. A light/dark or day/night toggle.
-10. Hosting: the repo is ready (README, "Hosting"); not deployed yet, and PostgreSQL and the Docker image are untested.
+10. Hosting: `vercel.json` deploys frontend + backend as one Vercel project (README, "Deploy to Vercel"); Docker/Fly also
+   set up. Vercel needs PostgreSQL; PostgreSQL, the Docker image and the Vercel deploy itself are untested.
+   New backend route prefixes must also be added to `rewrites` in `vercel.json`. Limits are per process, so only
+   approximate on Vercel (moving them to the database would fix that).
 
 Known warnings: "THREE.Clock deprecated" comes from inside R3F; safe to ignore.
 
