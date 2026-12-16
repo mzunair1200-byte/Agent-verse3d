@@ -103,6 +103,7 @@ const draftOf = (s) => ({
 export const useRun = create((set, get) => ({
   link: null, // backend connection: null | connecting | connected | error | disconnected
   started: false, // start screen dismissed
+  revealed: false, // the opening is over: the whole island is there (world/reveal.js)
   near: null, // agent whose yard the player is standing in
   dialog: null, // agent whose dialog is open (only after the player asks to talk)
   report: false, // report modal open
@@ -111,6 +112,7 @@ export const useRun = create((set, get) => ({
   ...freshRun(),
 
   play: () => set({ started: true }),
+  setRevealed: () => set({ revealed: true }),
   setLinkStatus: (link) => set({ link }),
 
   // Ask for a new task. Running agents costs LLM quota, so it needs an account:

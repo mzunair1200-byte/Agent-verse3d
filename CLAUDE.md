@@ -83,7 +83,7 @@ reacts to the store. The world never talks to LangGraph.
 socket.js (/ws/run events)  -> store/useRun.js  applyEvent()  -> agents' status, feed, stats
                                        │
                                        └─> bus.emit(type, ev) -> one-off effects (planes, puffs, confetti)
-world/Game.jsx useFrame loop: stepPlayer -> stepProps (push + physics step) -> stepNature -> stepZones -> animateStations -> fx.update -> stepCamera (also moves the sun/shadow box with the player)
+world/Game.jsx useFrame loop: stepPlayer -> stepProps (push + physics step) -> stepNature -> reveal.step -> stepZones -> animateStations -> fx.update -> stepCamera (also moves the sun/shadow box with the player)
 React HUD (ui/*) subscribes to small slices of the store.
 ```
 
@@ -138,6 +138,7 @@ frontend/
     world/props.js        physics props: crate pyramids, beach balls, barrels, logs
     world/effects.js      paper plane (handoff), puff, tap ring, confetti, falling leaves
     world/buildWorld.js   assembles everything: sky, lights, colliders, player body (spawn -3.5, 4.5)
+    world/reveal.js       the opening: only the plaza at first, then the island grows and the buildings rise
     world/systems.js      per-frame systems: player, props (push/stand/respawn), nature sway, zones, station animation, follow camera
     world/Game.jsx        R3F bridge: useFrame loop, bus subscriptions, pointer tap/pinch/wheel, Html labels
     ui/Hud.jsx            quest card, minimap, event feed (desktop), error toast, done banner, talk prompt, hotbar
@@ -222,6 +223,10 @@ Done:
   `/ws/run` records each run; `run_start` carries `run_id`. "My runs" in the account row lists, opens and deletes runs.
   Times are returned as UTC (SQLite drops the zone; `schemas.RunSummary.as_utc` adds it back).
   The table is created by `create_all` on startup; there are no migrations yet (fine while only new tables are added).
+
+- Opening (`world/reveal.js`, ~3 s after Play): everything is built up front, only shrunk. It is visual only (colliders exist
+  from the start). Fast travel, talk prompts and floating labels wait until `useRun.revealed`. Skipped for
+  prefers-reduced-motion. New things added to `root` pop up by themselves; set `userData.pad` (radius) on wide ones.
 
 Next ideas (1-4 done, rest not started). Ideas 1-7 come from comparing with bruno-simon.com (features only; we do not copy its look).
 Suggested order (not decided yet): 1 and 2 first because they are small and useful, then the rest.

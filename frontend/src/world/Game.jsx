@@ -153,12 +153,18 @@ export default function Game() {
     if (useRun.getState().started) stepPlayer(world, dt, camera, camTarget.current, t);
     stepProps(world, dt);
     stepNature(world, dt, t);
-    stepZones(world);
+    world.reveal.step(dt);
+    if (!world.reveal.active) stepZones(world); // no talk prompt before the robots are there
     animateStations(world, t, dt);
     world.fx.update(dt);
     camTarget.current.copy(stepCamera(world, camera, dt, portrait));
   });
 
+  // Labels wait until the opening is over: before that, the buildings are not there yet.
+  // (Mounting them late also avoids a dev-mode bug: React StrictMode mounts everything
+  // twice at startup, and drei's <Html> sometimes lost a label because of it.)
+  const revealed = useRun((s) => s.revealed);
+  if (!revealed) return null;
   return (
     <>
       {AGENT_IDS.map((id) => (
