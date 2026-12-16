@@ -86,3 +86,92 @@ def test_run_reports_error_then_stops(client, token, monkeypatch):
             if ev["type"] == "run_done":
                 break
     assert "error" in types and types.count("agent_done") == 0
+
+
+# --- Researcher web search --------------------------------------------------------------
+
+PAGE = "https://example.com/ev"
+
+
+def run(client, token, task="EV market"):
+    with client.websocket_connect(f"/ws/run?token={token}") as ws:
+        ws.send_json({"type": "start", "task": task})
+        events = []
+        while not events or events[-1]["type"] != "run_done":
+            events.append(ws.receive_json())
+        return events
+
+
+def test_run_uses_web_search_and_lists_sources(client, token, monkeypatch):
+    prompts = []
+
+    async def search(messages, max_tokens=0):
+        return llm.SearchResult(f"EVs grew [1]({PAGE}).", 100, ["ev sales"], [{"title": "EV [2026] data", "url": PAGE}])
+
+    async def complete(messages, max_tokens=0):
+        prompts.append(messages[-1]["content"])
+        return f"# Report\nGrew [1]({PAGE}), and [invented](https://fake.example/x). Up【1】【7】.", 10
+
+    monkeypatch.setattr(llm, "search", search)
+    monkeypatch.setattr(llm, "complete", complete)
+    events = run(client, token)
+
+    research = [e for e in events if e.get("agent") == "researcher"]
+    assert [e["type"] for e in research] == ["agent_start", "tool_call", "tool_result", "agent_done"]
+    assert research[1]["tool"]["name"] == "web_search"
+    assert "ev sales" in research[2]["text"] and "example.com" in research[2]["text"]
+    assert len(prompts) == 3 and PAGE in prompts[1]  # the analyst got the notes with the link
+    report = events[-1]["report"]
+    assert f"Grew [1]({PAGE}), and invented. Up [1]({PAGE})." in report  # the link nobody opened is gone
+    assert report.endswith(f"## Sources\n\n1. [EV 2026 data]({PAGE})")
+
+
+def test_run_continues_when_web_search_fails(client, token, fake_llm):
+    # conftest removes the API key, so the real llm.search raises LLMError here.
+    events = run(client, token)
+    tools = [e["tool"]["name"] for e in events if e["type"] == "tool_call" and e["agent"] == "researcher"]
+    assert tools == ["web_search", "groq.chat"]
+    assert not [e for e in events if e["type"] == "error"]
+    assert events[-1]["report"] and "## Sources" not in events[-1]["report"]
+
+
+def test_read_search_turns_citations_into_links():
+    tools = [
+        {"index": 0, "name": "browser.search", "type": "browser_search", "arguments": '{"query": "ev sales"}',
+         "output": "URL: https://exa.ai/search?q=ev", "search_results": {"results": [{"title": "EV data", "url": PAGE}]}},
+        {"index": 1, "type": "browser.open", "arguments": '{"id": 1}', "output": f"L0: \nL1: URL: {PAGE}\nL2: text"},
+        # a failed step gets no number, so the next page is screen 2 (and its long address is on line 2)
+        {"index": 2, "type": "browser.find", "arguments": '{"cursor": 1}', "output": "No `find` results for pattern: `x`"},
+        {"index": 3, "type": "browser.open", "arguments": "{}", "output": f"L0: \nL1: URL:\nL2: {PAGE}/long\nL3: t"},
+        {"index": 4, "type": "browser.find", "arguments": '{"cursor": 1}', "output": f"L0: \nL1: URL: {PAGE}/find?x\nL2: t"},
+    ]
+    text, queries, sources = llm.read_search("Up 35%【1†L19-L22】. Listing【0†L1】. Odd【9†L1】. Long【2†L3】. Found【3†L1】.", tools)
+    assert text == f"Up 35% [1]({PAGE}). Listing. Odd. Long [2]({PAGE}/long). Found [1]({PAGE})."  # only opened pages become links
+    assert queries == ["ev sales"]
+    assert sources == [{"title": "EV data", "url": PAGE}, {"title": "example.com", "url": PAGE + "/long"}]
+
+
+def test_run_waits_when_rate_limited(client, token, monkeypatch):
+    calls = []
+
+    async def complete(messages, max_tokens=0):
+        calls.append(1)
+        if len(calls) == 1:
+            raise llm.RateLimited(-1)  # waits wait + 1 = 0 seconds
+        return "ok", 1
+
+    monkeypatch.setattr(llm, "complete", complete)
+    events = run(client, token)
+    assert any(e["type"] == "thinking" and "Waiting" in e["text"] for e in events)
+    assert events[-1]["report"] == "ok"
+
+
+def test_run_stops_when_the_wait_is_too_long(client, token, monkeypatch):
+    async def complete(messages, max_tokens=0):
+        raise llm.RateLimited(1800)
+
+    monkeypatch.setattr(llm, "complete", complete)
+    events = run(client, token)
+    [error] = [e for e in events if e["type"] == "error"]
+    assert "30 minutes" in error["text"]
+    assert not events[-1].get("report")

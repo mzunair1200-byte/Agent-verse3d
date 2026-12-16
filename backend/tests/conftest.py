@@ -7,6 +7,7 @@ from pathlib import Path
 _tmp = Path(tempfile.mkdtemp()) / "test.db"
 os.environ["AV_DATABASE_URL"] = f"sqlite:///{_tmp.as_posix()}"
 os.environ["AV_SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
+os.environ["GROQ_API_KEY"] = ""  # never call the real API from tests, even if backend/.env has a key
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest  # noqa: E402
