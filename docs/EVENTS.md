@@ -40,7 +40,7 @@ There is also `/ws/chat?token=...` for chatting with one agent (see `backend/app
 { "t": 0.0,  "type": "run_start" }
 { "t": 0.6,  "type": "agent_start", "agent": "planner", "text": "New task! Let me break it into steps.", "tokens": 180 }
 { "t": 6.3,  "type": "handoff", "from": "planner", "to": "researcher", "payload": { "file": "plan.json" } }
-{ "t": 11.0, "type": "tool_call", "agent": "researcher", "tool": { "name": "web_search", "args": "q=\"EV sales 2025\"" }, "text": "Searching the web…" }
+{ "t": 11.0, "type": "tool_call", "agent": "researcher", "tool": { "name": "web_search", "args": "engine=groq" }, "text": "Searching the web…" }
 { "t": 28.0, "type": "error", "agent": "analyst", "tool": { "name": "run_python" }, "text": "KeyError: 'units_sold'" }
 { "t": 52.3, "type": "run_done" }
 ```

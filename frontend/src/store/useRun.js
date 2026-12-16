@@ -17,6 +17,7 @@ const freshAgents = () =>
 // Everything that resets when a run (re)starts.
 const freshRun = () => ({
   phase: 'idle', // idle | running | paused | done
+  banner: false, // end-of-run card open (the player can close it and keep exploring)
   failed: false, // the run ended without a report (an agent hit an error)
   t: 0, // seconds since the run started (from the latest event)
   agents: freshAgents(),
@@ -74,6 +75,7 @@ function applyEvent(d, ev) {
     case 'run_done':
       d.phase = 'done';
       d.failed = runFailed(ev);
+      d.banner = true;
       if (ev.report) d.liveReport = ev.report;
       break;
     default:
@@ -154,6 +156,7 @@ export const useRun = create((set, get) => ({
     const s = get();
     if (s.near) set({ dialog: s.near });
   },
+  closeBanner: () => set({ banner: false }),
   closeDialog: () => set({ dialog: null }),
   clearToast: () => set({ toast: null }),
   showReport: (open) => set({ report: open }),

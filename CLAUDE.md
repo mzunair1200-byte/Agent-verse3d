@@ -16,7 +16,8 @@ AgentVerse 3D is a **task-agnostic multi-agent platform** you can watch as a gam
   `openai/gpt-oss-120b`, set `GROQ_API_KEY` in `backend/.env`), and streams every step as a JSON event.
   `/ws/chat` (login required): streaming chat with one agent (personas in `app/agents.py`).
   `/runs` (login required): run history. Every live run is saved per user (`app/history.py` Recorder).
-  Agents are LLM-only: no web search or code execution yet, so facts in reports come from model memory.
+  The Researcher searches the web during a run (Groq's built-in `browser_search`, same API key). No code execution yet;
+  chat has no web access.
 - **Frontend (built, in `frontend/`):** a cartoon 3D island, a "playground" in the
   spirit of Bruno Simon's site, but with our own look (no car, no copied scenes).
   You walk a character around the island. Each agent lives in its own building.
@@ -60,7 +61,7 @@ Local project root on Zunair's Windows laptop: `E:\web semester project\Agent-ve
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
-.venv\Scripts\python -m pytest -q                                                    # 25 tests (auth, chat, runner, run history; the LLM is faked, no key needed)
+.venv\Scripts\python -m pytest -q                                                    # 30 tests (auth, chat, runner, run history; the LLM is faked, no key needed)
 
 # frontend
 cd frontend
@@ -196,7 +197,7 @@ Done:
 - Frontend: demo run removed; the fountain / "Give a task" opens a task window; dialog has a chat box;
   event feed hidden on small screens (the quest card already shows the latest event).
 - Tested in headless desktop Chrome with a faked LLM (Dec 2026): fountain -> sign up -> task -> run -> report, chat,
-  My runs, failed run, logout mid-run. Still to do: a browser run with a real Groq key, and a real phone.
+  My runs, failed run, logout mid-run. Also one full run with the real Groq key (69 s). Still to do: a real phone.
 - A `run_done` without a `report` means the run failed (`runFailed` in `events/schema.js`, `failed` in the store).
 - Groq model: `llama-3.3-70b-versatile` was gone from our account, so the default is `openai/gpt-oss-120b`
   (a reasoning model: it spends part of max_tokens on thinking, so keep token limits generous).
@@ -208,6 +209,12 @@ Done:
 - Sound (idea 4): `audio/sound.js` synthesizes everything with Web Audio (no audio files): footsteps, jump, land, travel,
   plane whoosh, chimes, error siren, end jingles, music loop. It only listens to the bus; it starts on the first
   click/key (browser rule) and is suspended while sound is off or the tab is hidden.
+
+- Researcher web search (idea 5, first half): `llm.search()` + `read_search()` turn Groq's search log into real links;
+  `runner.add_sources()` drops links to pages nobody opened and appends "## Sources". If the search fails the run goes on
+  from model memory and says so. Every prompt starts with today's date (the model otherwise assumes 2024).
+- Groq free limits (Dec 2026): 8,000 tokens/minute and ~100 requests/day, and one search can use 6-30k tokens. Agents wait
+  (a `thinking` event says so) up to 90 s, 3 times (`runner.patiently`), so a run takes about 1-2 minutes.
 
 - Run history (idea 3): table `runs` (task, status running/done/error/stopped, report, error, tokens, seconds).
   `/ws/run` records each run; `run_start` carries `run_id`. "My runs" in the account row lists, opens and deletes runs.
@@ -222,7 +229,7 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
    (they show as raw symbols today).
 3. Run history: save each task and report per user (backend table + a list in the UI) so old runs can be reopened.
 4. Sound: footsteps, paper plane whoosh, error siren, a short music loop (CC0 music is available).
-5. Real agent tools: web search for the Researcher (so facts are not only from model memory), sandboxed
+5. Real agent tools: web search for the Researcher is done; still to do: sandboxed
    Python for the Analyst.
 6. Per-user run limit (anyone with an account can use our Groq quota today).
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.

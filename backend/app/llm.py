@@ -1,18 +1,31 @@
 """Thin wrapper around the Groq API, so the rest of the app never touches the SDK directly.
 
-Two functions: `complete()` returns the whole answer, `stream()` yields it piece by piece
-(so chat can show the typing live). Both raise `LLMError` with a message that is safe to
+Three functions: `complete()` returns the whole answer, `stream()` yields it piece by piece
+(so chat can show the typing live), and `search()` answers after looking things up on the
+web (Groq runs the search on its side, so no extra API key is needed). All raise `LLMError` with a message that is safe to
 show to the user (it never contains the API key).
 """
+import json
+import re
 from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
 
-from groq import AsyncGroq, GroqError
+from groq import AsyncGroq, GroqError, RateLimitError
 
 from .config import settings
 
 
 class LLMError(Exception):
     """Something went wrong talking to the LLM. `str(e)` is safe to show in the UI."""
+
+
+class RateLimited(LLMError):
+    """Groq said "too many requests". `wait` is how many seconds it asked us to wait."""
+
+    def __init__(self, wait: float) -> None:
+        self.wait = wait
+        when = f"in about {round(wait / 60)} minutes" if wait >= 90 else "in a minute"
+        super().__init__(f"The Groq usage limit is reached. Try again {when}.")
 
 
 _client: AsyncGroq | None = None
@@ -23,16 +36,19 @@ def _get_client() -> AsyncGroq:
     if not settings.groq_api_key:
         raise LLMError("The backend has no GROQ_API_KEY. Add it to backend/.env and restart the backend.")
     if _client is None:
-        _client = AsyncGroq(api_key=settings.groq_api_key, timeout=45.0, max_retries=1)
+        _client = AsyncGroq(api_key=settings.groq_api_key, timeout=60.0, max_retries=1)
     return _client
 
 
 def _friendly(e: Exception) -> LLMError:
+    if isinstance(e, RateLimitError):
+        try:
+            return RateLimited(float(e.response.headers.get("retry-after", 30)))
+        except ValueError:
+            return RateLimited(30)
     text = str(e).lower()
     if "401" in text or "invalid api key" in text:
         return LLMError("Groq rejected the API key. Check GROQ_API_KEY in backend/.env.")
-    if "429" in text or "rate limit" in text:
-        return LLMError("Too many requests to Groq. Wait a bit and try again.")
     return LLMError("Can't reach the AI right now. Try again soon.")
 
 
@@ -46,6 +62,76 @@ async def complete(messages: list[dict], max_tokens: int = 1200) -> tuple[str, i
         raise _friendly(e) from e
     tokens = res.usage.total_tokens if res.usage else 0
     return (res.choices[0].message.content or "").strip(), tokens
+
+
+@dataclass
+class SearchResult:
+    text: str  # the answer, with citations as Markdown links
+    tokens: int
+    queries: list[str] = field(default_factory=list)  # what was typed into the search engine
+    sources: list[dict] = field(default_factory=list)  # pages actually opened: {"title", "url"}
+
+
+async def search(messages: list[dict], max_tokens: int = 2500) -> SearchResult:
+    """Answer using a real web search."""
+    try:
+        res = await _get_client().chat.completions.create(
+            model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.3,
+            reasoning_effort="low", tools=[{"type": "browser_search"}], tool_choice="required",
+        )
+    except GroqError as e:
+        raise _friendly(e) from e
+    msg = res.choices[0].message
+    text = (msg.content or "").strip()
+    if not text:
+        raise LLMError("The web search returned nothing.")
+    tools = [t if isinstance(t, dict) else t.model_dump() for t in (getattr(msg, "executed_tools", None) or [])]
+    text, queries, sources = read_search(text, tools)
+    return SearchResult(text, res.usage.total_tokens if res.usage else 0, queries, sources)
+
+
+def read_search(text: str, tools: list[dict]) -> tuple[str, list[str], list[dict]]:
+    """Turn Groq's raw search log into (text with real links, queries, opened pages).
+
+    The log lists every step the model took: searches, and pages it opened. The model cites
+    them as 【1†L19-L22】, meaning "screen 1, lines 19-22". Every step that showed something is one
+    screen (counted from 0); a failed step shows nothing and gets no number. We put the address of
+    that screen's page there, so a citation can only point to a page that was really opened.
+    """
+    queries: list[str] = []
+    titles: dict[str, str] = {}  # url -> title, from the search results
+    pages: dict[int, str] = {}  # screen number -> url of the page it showed
+    screen = -1
+    for tool in tools:
+        # A screen starts with "URL: ..."; a long address is pushed to the next numbered line.
+        shown = re.match(r"\s*(?:L0:\s*)?(?:L1:\s*)?URL:\s*(?:L2:\s*)?(\S+)", tool.get("output") or "")
+        if shown:
+            screen += 1
+        try:
+            args = json.loads(tool.get("arguments") or "{}")
+        except ValueError:
+            args = {}
+        kind = str(tool.get("name") or tool.get("type"))
+        if "search" in kind:
+            for r in (tool.get("search_results") or {}).get("results") or []:
+                titles[r.get("url")] = r.get("title") or ""
+            if args.get("query"):
+                queries.append(str(args["query"]))
+        elif shown and "find" in kind:  # "find in page" shows a part of a page opened earlier
+            if args.get("cursor") in pages:
+                pages[screen] = pages[args["cursor"]]
+        elif shown and shown.group(1).startswith(("http://", "https://")):
+            pages[screen] = shown.group(1)
+
+    urls = list(dict.fromkeys(pages.values()))  # each page once, in the order it was opened
+    sources = [{"title": titles.get(u) or re.sub(r"^https?://(www\.)?", "", u).split("/")[0], "url": u} for u in urls]
+
+    def link(m: re.Match) -> str:
+        url = pages.get(int(m.group(1)))
+        return f" [{urls.index(url) + 1}]({url})" if url else ""
+
+    text = re.sub(r"\s*【(\d+)†[^】]*】", link, text)
+    return text, queries, sources
 
 
 async def stream(messages: list[dict], max_tokens: int = 800) -> AsyncIterator[str]:

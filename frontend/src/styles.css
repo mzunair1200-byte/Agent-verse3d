@@ -177,6 +177,9 @@ kbd {
   width: min(440px, calc(100vw - 2 * var(--gap)));
   animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
+
+.banner .close { position: absolute; top: 10px; right: 10px; }
+.quest-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .banner-title { font: 700 28px 'Fredoka', sans-serif; margin-bottom: 10px; }
 .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
 .stats span { border: 2px solid var(--ink); border-radius: 10px; padding: 4px 9px; font-size: 13px; font-weight: 700; background: #f5f2fc; }

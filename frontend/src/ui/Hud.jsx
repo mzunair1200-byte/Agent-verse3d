@@ -39,6 +39,8 @@ function QuestCard() {
   const failed = useRun((s) => s.failed);
   const last = useRun((s) => s.last);
   const openTask = useRun((s) => s.openTask);
+  const hasReport = useRun((s) => !!s.liveReport);
+  const showReport = useRun((s) => s.showReport);
 
   let quest;
   if (phase === 'running') quest = last ? describe(last) : 'Starting the agents…';
@@ -57,9 +59,16 @@ function QuestCard() {
         {quest}
       </p>
       {phase !== 'running' && (
-        <button className="btn primary small" onClick={openTask}>
-          {phase === 'done' ? 'New task' : 'Give a task'}
-        </button>
+        <div className="quest-actions">
+          <button className="btn primary small" onClick={openTask}>
+            {phase === 'done' ? 'New task' : 'Give a task'}
+          </button>
+          {phase === 'done' && hasReport && (
+            <button className="btn small" onClick={() => showReport(true)}>
+              Read report
+            </button>
+          )}
+        </div>
       )}
       <AccountRow />
     </div>
@@ -160,9 +169,11 @@ function Toast() {
   );
 }
 
-// End-of-run card: stats, replay, read the report.
+// End-of-run card: stats, read the report, new task, or close it and go back to the island.
+// After closing, the quest card still has the report and "New task" buttons.
 function Banner() {
-  const phase = useRun((s) => s.phase);
+  const open = useRun((s) => s.banner);
+  const closeBanner = useRun((s) => s.closeBanner);
   const failed = useRun((s) => s.failed);
   const stats = useRun((s) => s.stats);
   const t = useRun((s) => s.t);
@@ -170,9 +181,12 @@ function Banner() {
   const showReport = useRun((s) => s.showReport);
   const liveReport = useRun((s) => s.liveReport);
   const dialog = useRun((s) => s.dialog);
-  if (phase !== 'done' || dialog) return null;
+  if (!open || dialog) return null;
   return (
     <div className="card banner">
+      <button className="btn icon close" onClick={closeBanner} aria-label="Close">
+        X
+      </button>
       <div className="banner-title">{failed ? 'Run stopped' : 'Run complete!'}</div>
       <div className="stats">
         <span><b>{stats.handoffs}</b> handoffs</span>
@@ -189,6 +203,9 @@ function Banner() {
         )}
         <button className="btn" onClick={openTask}>
           New task
+        </button>
+        <button className="btn" onClick={closeBanner}>
+          Back to island
         </button>
       </div>
     </div>

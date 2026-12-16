@@ -50,7 +50,7 @@ export function useKeyboard() {
       input.keys.add(k);
       if (k === ' ') input.jump = true;
       if (k === 'e') s.openDialog();
-      if (k === 'escape') (s.taskOpen ? s.closeTask() : s.report ? s.showReport(false) : s.closeDialog());
+      if (k === 'escape') (s.taskOpen ? s.closeTask() : s.report ? s.showReport(false) : s.dialog ? s.closeDialog() : s.closeBanner());
       if (k === 'r' && (s.phase === 'done' || s.phase === 'idle')) s.openTask();
       if (['1', '2', '3', '4'].includes(k)) input.travel = AGENT_IDS[Number(k) - 1];
     };
