@@ -26,6 +26,9 @@ export const EVENT_TYPES = [
 
 const name = (id) => AGENTS[id]?.name ?? id;
 
+// A run that ends without a report did not succeed (the backend's run history uses the same rule).
+export const runFailed = (ev) => ev.type === 'run_done' && !ev.report;
+
 // One short human sentence per event, used by the feed and the quest card.
 export function describe(ev) {
   switch (ev.type) {
@@ -37,7 +40,7 @@ export function describe(ev) {
     case 'error': return `${name(ev.agent)} hit an error`;
     case 'agent_done': return `${name(ev.agent)} finished`;
     case 'handoff': return `${name(ev.from)} sent ${ev.payload?.file ?? 'work'} to ${name(ev.to)}`;
-    case 'run_done': return 'Run complete!';
+    case 'run_done': return runFailed(ev) ? 'Run stopped' : 'Run complete!';
     default: return ev.type;
   }
 }
@@ -45,6 +48,6 @@ export function describe(ev) {
 // Colour for the feed dot: the agent's colour, red for errors.
 export function eventColor(ev) {
   if (ev.type === 'error') return '#ef4444';
-  if (ev.type === 'run_done') return '#22c55e';
+  if (ev.type === 'run_done') return runFailed(ev) ? '#ef4444' : '#22c55e';
   return AGENTS[ev.agent ?? ev.from]?.color ?? '#2b2440';
 }

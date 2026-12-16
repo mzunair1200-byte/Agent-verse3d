@@ -8,6 +8,7 @@
 //   stepCamera      smooth follow camera, hides trees that block the view, moves the sun
 import * as THREE from 'three';
 import { AGENT_IDS } from '../data/agents.js';
+import { bus } from '../events/bus.js';
 import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { ISLAND, SPAWN } from './layout.js';
@@ -101,6 +102,7 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
       b.ry = Math.atan2(st.npcPos.x - b.x, st.npcPos.z - b.z);
       w.fx.puff(new THREE.Vector3(b.x, 0.8, b.z), '#ffffff', 10);
       teleported = true;
+      bus.emit('travel');
     }
   }
 
@@ -134,11 +136,15 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   // 4. Jump and fall. The "ground" is 0, or the top of a crate/barrel/log you stand on.
   const ground = groundUnder(w, b);
   b.ground = ground;
-  if (input.jump && b.y <= ground + 0.001) b.vy = 7.5;
+  if (input.jump && b.y <= ground + 0.001) {
+    b.vy = 7.5;
+    bus.emit('jump');
+  }
   input.jump = false;
   b.vy -= GRAVITY * dt;
   b.y += b.vy * dt;
   if (b.y <= ground) {
+    if (b.vy < -4) bus.emit('land'); // a real fall, not just standing (gravity pulls a little every frame)
     b.y = ground;
     b.vy = Math.max(0, b.vy);
   }
@@ -146,7 +152,9 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   // 5. Walk-cycle animation: legs and arms swing, body bobs.
   const p = w.player;
   const moving = mag > 0.05;
+  const stepsBefore = Math.floor(b.walk / Math.PI + 0.5); // a foot lands at every full leg swing
   b.walk += dt * (moving ? speed * 1.6 : 0);
+  if (Math.floor(b.walk / Math.PI + 0.5) !== stepsBefore && b.y <= ground + 0.02) bus.emit('step', { running });
   const swing = moving ? Math.sin(b.walk) * Math.min(0.9, 0.25 + speed * 0.07) : 0;
   p.legs[0].rotation.x += (swing - p.legs[0].rotation.x) * 0.4;
   p.legs[1].rotation.x += (-swing - p.legs[1].rotation.x) * 0.4;

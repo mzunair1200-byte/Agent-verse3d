@@ -18,9 +18,11 @@ export default function Hud() {
   if (!started) return null;
   return (
     <div className="hud">
-      <QuestCard />
+      <div className="left-col">
+        <QuestCard />
+        {!IS_TOUCH && <Feed />}
+      </div>
       <TopRight />
-      {!IS_TOUCH && <Feed />}
       <Toast />
       <Banner />
       <TalkPrompt />
@@ -34,11 +36,13 @@ function QuestCard() {
   const task = useRun((s) => s.task);
   const phase = useRun((s) => s.phase);
   const link = useRun((s) => s.link);
+  const failed = useRun((s) => s.failed);
   const last = useRun((s) => s.last);
   const openTask = useRun((s) => s.openTask);
 
   let quest;
   if (phase === 'running') quest = last ? describe(last) : 'Starting the agents…';
+  else if (failed) quest = 'The run stopped because of an error. Try again with a new task.';
   else if (phase === 'done') quest = 'Run complete! Read the report.';
   else if (link === 'error' || link === 'disconnected') quest = "Can't reach the backend. Is it running?";
   else quest = 'Walk to the fountain and give the agents a task';
@@ -46,7 +50,7 @@ function QuestCard() {
   return (
     <div className="card quest">
       <div className="quest-top">
-        <span className={`pill ${phase}`}>{phase.toUpperCase()}</span>
+        <span className={`pill ${failed ? 'error' : phase}`}>{failed ? 'FAILED' : phase.toUpperCase()}</span>
       </div>
       <h1>{task || 'AgentVerse 3D'}</h1>
       <p className="quest-line">
@@ -141,7 +145,7 @@ function Toast() {
           {a.name} hit an error{toast.tool ? ` in ${toast.tool}` : ''}
         </b>
         <code>{toast.text}</code>
-        <small>The {a.place.toLowerCase()} is on fire. It will retry automatically.</small>
+        <small>The {a.place.toLowerCase()} is on fire and the run has stopped.</small>
       </div>
       <button
         className="btn danger small"
@@ -159,6 +163,7 @@ function Toast() {
 // End-of-run card: stats, replay, read the report.
 function Banner() {
   const phase = useRun((s) => s.phase);
+  const failed = useRun((s) => s.failed);
   const stats = useRun((s) => s.stats);
   const t = useRun((s) => s.t);
   const openTask = useRun((s) => s.openTask);
@@ -168,7 +173,7 @@ function Banner() {
   if (phase !== 'done' || dialog) return null;
   return (
     <div className="card banner">
-      <div className="banner-title">Run complete!</div>
+      <div className="banner-title">{failed ? 'Run stopped' : 'Run complete!'}</div>
       <div className="stats">
         <span><b>{stats.handoffs}</b> handoffs</span>
         <span><b>{stats.tools}</b> tool calls</span>

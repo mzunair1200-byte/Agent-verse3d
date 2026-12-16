@@ -1,6 +1,7 @@
 // Tiny event bus. The store emits an event here after it updates its state,
 // and the 3D world listens for one-off effects (paper planes, puffs, confetti)
-// that are not "state" but moments.
+// that are not "state" but moments. The 3D world also emits its own moments here
+// (step, jump, land, travel, handoff_landed) for the sound (audio/sound.js).
 const listeners = new Map();
 
 export const bus = {

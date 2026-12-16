@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
+import { runFailed } from '../events/schema.js';
 import * as THREE from 'three';
 import { AGENTS, AGENT_IDS } from '../data/agents.js';
 import { bus } from '../events/bus.js';
@@ -62,6 +63,7 @@ export default function Game() {
         fx.plane(a.npcPos, b.npcPos, ev.payload?.file ?? 'work', AGENTS[ev.from].color, (at) => {
           fx.puff(at, '#ffffff', 12);
           useRun.getState().bumpState();
+          bus.emit('handoff_landed', ev);
           island.crystal.userData.pulse = 0.6;
         });
       }),
@@ -73,7 +75,8 @@ export default function Game() {
         const st = stations[ev.agent];
         if (st) fx.puff(st.npcPos.clone().setY(3.2), '#fde047', 10, 0.8);
       }),
-      bus.on('run_done', () => {
+      bus.on('run_done', (ev) => {
+        if (runFailed(ev)) return; // nothing to celebrate
         fx.confetti(new THREE.Vector3(0, 0, 0), IS_TOUCH || world.low);
         fx.confetti(new THREE.Vector3(world.body.x, 0, world.body.z), true);
       }),
