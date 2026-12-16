@@ -13,10 +13,15 @@ if (new URLSearchParams(location.search).has('debug')) window.__av = { useRun, i
 initSound(); // stays silent until the player's first click or key press
 
 // The physics engine is WebAssembly: load it once, then start the app.
+// Until then the page shows the splash inside #root (index.html); React replaces it.
 initPhysics().then(() => {
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <App />
     </StrictMode>,
   );
+}).catch((err) => {
+  console.error(err);
+  const text = document.getElementById('splash-text');
+  if (text) text.textContent = "The island couldn't load. Check your connection and reload the page.";
 });

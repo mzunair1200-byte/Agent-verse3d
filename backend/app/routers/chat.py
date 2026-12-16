@@ -1,6 +1,7 @@
-"""Chat with one agent. Login required (same token rule as live mode).
+"""Chat with one agent. Login required, with a daily limit (app/limits.py).
 
-Browser -> server:  {"agent": "planner", "text": "hello", "context": "optional: what the agent is doing"}
+Browser -> server:  {"type": "auth", "token": "..."}                        (first message)
+                    {"agent": "planner", "text": "hello", "context": "optional: what the agent is doing"}
 Server -> browser:  {"type": "chunk", "agent": "planner", "text": "Hel"}   (many, as the model types)
                     {"type": "end", "agent": "planner"}                    (reply finished)
                     {"type": "error", "agent": "planner", "text": "..."}   (something went wrong)
@@ -8,27 +9,22 @@ Server -> browser:  {"type": "chunk", "agent": "planner", "text": "Hel"}   (many
 The server remembers the last few messages per agent for as long as the socket is open,
 so the agent can follow the conversation.
 """
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from .. import llm
+from .. import limits, llm
 from ..agents import AGENT_IDS, CHAT_RULES, PERSONAS
-from ..db import get_db
-from ..deps import parse_message, user_from_token
+from ..deps import open_socket, parse_message
 
 router = APIRouter(tags=["chat"])
 
-UNAUTHORIZED = 4401
 MAX_MESSAGE_CHARS = 600
 MAX_HISTORY = 12  # messages kept per agent (6 back-and-forths)
 
 
 @router.websocket("/ws/chat")
-async def chat_socket(ws: WebSocket, token: str | None = None, db: Session = Depends(get_db)) -> None:
-    user = user_from_token(token, db)
-    await ws.accept()
-    if user is None:
-        await ws.close(code=UNAUTHORIZED, reason="Log in to chat")
+async def chat_socket(ws: WebSocket) -> None:
+    user_id = await open_socket(ws)
+    if user_id is None:
         return
 
     history: dict[str, list[dict]] = {a: [] for a in AGENT_IDS}
@@ -38,6 +34,9 @@ async def chat_socket(ws: WebSocket, token: str | None = None, db: Session = Dep
             agent = msg.get("agent")
             text = str(msg.get("text") or "").strip()[:MAX_MESSAGE_CHARS]
             if agent not in PERSONAS or not text:
+                continue
+            if problem := limits.take(limits.chats_by_user, limits.chats_total, user_id, "chat messages"):
+                await ws.send_json({"type": "error", "agent": agent, "text": problem})
                 continue
             context = str(msg.get("context") or "").strip()[:300]
             system = PERSONAS[agent] + CHAT_RULES

@@ -3,7 +3,7 @@
 // Simple version: you give the agents a task, and we open a WebSocket (if there isn't one yet),
 // send {"type":"start","task":...}, and every message that comes back (one JSON event, see
 // docs/EVENTS.md) goes straight into the store. The socket stays open for the next task.
-// A run needs a login: the token is sent in the URL because browsers can't set WebSocket headers.
+// A run needs a login: the token is the first message (not in the URL, because URLs end up in server logs).
 import { useRun } from '../store/useRun.js';
 import { useAuth } from '../auth/useAuth.js';
 import { defaultLiveUrl } from '../auth/api.js';
@@ -38,10 +38,11 @@ function connect(token, firstMessage) {
   if (socket) socket.close();
   const store = useRun.getState();
   store.setLinkStatus('connecting');
-  const ws = new WebSocket(`${defaultLiveUrl()}?token=${encodeURIComponent(token)}`);
+  const ws = new WebSocket(defaultLiveUrl());
   socket = ws;
   ws.onopen = () => {
     useRun.getState().setLinkStatus('connected');
+    ws.send(JSON.stringify({ type: 'auth', token }));
     ws.send(firstMessage);
   };
   ws.onerror = () => useRun.getState().setLinkStatus('error');
@@ -62,7 +63,10 @@ function connect(token, firstMessage) {
   };
   ws.onmessage = (msg) => {
     try {
-      useRun.getState().ingest(JSON.parse(msg.data));
+      const ev = JSON.parse(msg.data);
+      // Not allowed to start (daily limit, or already running in another tab).
+      if (ev.type === 'rejected') useRun.getState().abortRun('connected', ev.text);
+      else useRun.getState().ingest(ev);
     } catch (err) {
       console.warn('Bad event from backend', err);
     }

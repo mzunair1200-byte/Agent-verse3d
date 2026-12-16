@@ -62,10 +62,10 @@ function fail(agent, text) {
 }
 
 function connect(token) {
-  const url = `${apiBase().replace(/^http/, 'ws')}/ws/chat?token=${encodeURIComponent(token)}`;
-  const ws = new WebSocket(url);
+  const ws = new WebSocket(`${apiBase().replace(/^http/, 'ws')}/ws/chat`);
   socket = ws;
   ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'auth', token })); // always first
     queue.forEach((m) => ws.send(m));
     queue = [];
   };

@@ -1,40 +1,37 @@
-"""Live mode WebSocket: only logged-in users may connect.
+"""Live mode WebSocket: only logged-in users may use it.
 
-Flow: the browser connects with its login token, then sends {"type": "start", "task": "..."}.
+Flow: the browser connects, sends {"type": "auth", "token": "..."}, then {"type": "start", "task": "..."}.
 The server runs the LangGraph agents (app/runner.py) and streams every step back as a JSON
-event (docs/EVENTS.md). One run at a time per connection.
+event (docs/EVENTS.md). One run at a time per user, and a daily limit (app/limits.py):
+a start that isn't allowed is answered with {"type": "rejected", "text": "why"}.
 Each run is saved to the user's history (app/history.py); `run_start` carries its `run_id`.
 """
 import asyncio
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from .. import llm
-from ..db import get_db
-from ..deps import parse_message, user_from_token
+from .. import limits, llm
+from ..deps import open_socket, parse_message
 from ..history import Recorder
 from ..runner import run_task
 
 router = APIRouter(tags=["live"])
 
-UNAUTHORIZED = 4401  # custom close code the frontend understands as "log in again"
 MAX_TASK_CHARS = 500
+
+running: set[int] = set()  # users with a run going right now (they may have several tabs)
 
 
 @router.websocket("/ws/run")
-async def run_socket(ws: WebSocket, token: str | None = None, db: Session = Depends(get_db)) -> None:
-    # Browsers can't put headers on a WebSocket, so the token comes in the URL: /ws/run?token=...
-    user = user_from_token(token, db)
-    await ws.accept()  # accept first, so the browser actually receives our close code
-    if user is None:
-        await ws.close(code=UNAUTHORIZED, reason="Log in to use live mode")
+async def run_socket(ws: WebSocket) -> None:
+    user_id = await open_socket(ws)
+    if user_id is None:
         return
 
     current: asyncio.Task | None = None
 
     async def run_safely(task_text: str) -> None:
-        rec = Recorder(user.id, task_text)  # saves the run to the user's history
+        rec = Recorder(user_id, task_text)  # saves the run to the user's history
 
         async def emit(event: dict) -> None:
             rec.see(event)
@@ -70,7 +67,16 @@ async def run_socket(ws: WebSocket, token: str | None = None, db: Session = Depe
                 continue
             if current and not current.done():
                 continue  # a run is already going; ignore a second start
+            if user_id in running:
+                problem = "Your agents are already working in another window."
+            else:
+                problem = limits.take(limits.runs_by_user, limits.runs_total, user_id, "runs")
+            if problem:
+                await ws.send_json({"type": "rejected", "text": problem})
+                continue
+            running.add(user_id)
             current = asyncio.create_task(run_safely(task_text))
+            current.add_done_callback(lambda _: running.discard(user_id))
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:

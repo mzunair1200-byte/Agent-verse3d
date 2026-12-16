@@ -17,6 +17,7 @@ const freshAgents = () =>
 // Everything that resets when a run (re)starts.
 const freshRun = () => ({
   phase: 'idle', // idle | running | paused | done
+  notice: '', // why the backend refused to start the run
   banner: false, // end-of-run card open (the player can close it and keep exploring)
   failed: false, // the run ended without a report (an agent hit an error)
   t: 0, // seconds since the run started (from the latest event)
@@ -126,7 +127,7 @@ export const useRun = create((set, get) => ({
   // The task was sent: clear the last run and wait for the first event.
   beginTask: (task) => set({ ...freshRun(), task, phase: 'running', taskOpen: false }),
   // The connection failed before the run could start (or dropped during it).
-  abortRun: (link) => set({ phase: 'idle', link }),
+  abortRun: (link, notice = '') => set({ phase: 'idle', link, notice }),
   // Logged out: forget the run completely.
   clearRun: () => set({ ...freshRun(), task: '', link: null, taskOpen: false }),
 
