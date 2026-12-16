@@ -52,6 +52,9 @@ merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw call
 
 ## Run it
 
+Local project root on Zunair's Windows laptop: `E:\web semester project\Agent-verse3d`
+(the path has spaces, so keep it in quotes in terminal commands). Windows, so use `.venv\Scripts\...`.
+
 ```bash
 # backend (first time: py -3.13 -m venv .venv (3.14 also works) && .venv\Scripts\pip install -r requirements-dev.txt,
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
@@ -231,3 +234,5 @@ Known warnings: "THREE.Clock deprecated" comes from inside R3F; safe to ignore.
 - Clean, well-commented code. Keep the "world only reacts to the store" rule.
 - Original art direction: don't recreate Bruno Simon's site (no car, no copied scenes or look).
 - The demo/mock run was removed on purpose: every run is a real task typed by the user.
+- Git commits: author is Muhammad Zunair. Do NOT add "Co-Authored-By: Claude", "Claude-Session"
+  or any other AI attribution lines to commit messages or PR descriptions.
