@@ -501,6 +501,9 @@ export function animateStations(w, time, dt) {
       fx.mailFlag.rotation.x = status === 'done' ? -1.4 : 0;
     }
   }
+  // water: one clock for every water shader; the sea's foam follows the beach as it grows
+  w.island.water.update(time, w.low, 37.45 * w.island.sand.scale.x);
+
   // shared-state crystal spins on the fountain
   const c = w.island.crystal;
   c.rotation.y += dt * 0.8;

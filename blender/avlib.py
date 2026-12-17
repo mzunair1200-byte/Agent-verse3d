@@ -798,6 +798,48 @@ def repo_root():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def bake_ao(collection_name, distance=0.35, samples=48):
+    """Bake ambient occlusion into a colour attribute ("AO") on every mesh of the collection.
+
+    Simple version: AO is the soft darkening where light has a hard time getting in:
+    under the cap, between the arm and the body, inside a fold. Real renders get it
+    for free; a game has to be told. Cycles works it out once here (a few seconds),
+    it is stored per vertex, and the game multiplies it into the colour.
+
+    distance: how far (metres) to look for things blocking the light. Small = only
+    tight creases, big = broad shadows. Works with the parts in their rest pose."""
+    _ensure_object_mode()
+    sc = bpy.context.scene
+    meshes = [ob for ob in bpy.data.collections[collection_name].all_objects if ob.type == "MESH"]
+    rigs = [ob for ob in bpy.data.collections[collection_name].all_objects if ob.type == "ARMATURE"]
+    if not meshes:
+        return
+    old = (sc.render.engine, sc.world)
+    for rig in rigs:
+        rig.data.pose_position = "REST"
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = samples
+    sc.cycles.device = "CPU"
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new("AO_World")
+    sc.world.light_settings.distance = distance
+    for ob in meshes:
+        attrs = ob.data.color_attributes
+        if "AO" in attrs:
+            attrs.remove(attrs["AO"])
+        attrs.active_color = attrs.new("AO", "BYTE_COLOR", "POINT")
+        ob.hide_set(False)
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in meshes:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
+    for rig in rigs:
+        rig.data.pose_position = "POSE"
+    sc.render.engine, sc.world = old[0], old[1] or sc.world
+    print(f"[avlib] {collection_name}: baked AO on {len(meshes)} meshes")
+
+
 def export_glb(collection_name, rel_path, animations=True):
     """Export one collection to frontend/public/models/<rel_path> and print a short report."""
     path = os.path.join(repo_root(), "frontend", "public", "models", *rel_path.split("/"))
@@ -823,6 +865,8 @@ def export_glb(collection_name, rel_path, animations=True):
         export_cameras=False, export_lights=False, export_extras=False, export_materials="EXPORT",
         export_texcoords=False, export_normals=True, export_tangents=False, export_attributes=False,
         export_draco_mesh_compression_enable=False,
+        # the baked AO colours (bake_ao); older Blender versions call this export_colors
+        export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_colors=True,
     )
     known = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
     bpy.ops.export_scene.gltf(**{k: v for k, v in wanted.items() if k in known})

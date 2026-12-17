@@ -23,6 +23,8 @@ import avlib as L
 from avlib import on
 
 ANIMATED = False
+# No baked AO: big flat walls have too few vertices to hold it (it greys the whole wall).
+AO_DISTANCE = 0
 EXPORTS = [(f"Building_{n}", f"buildings/{n.lower()}.glb") for n in ("Planner", "Researcher", "Analyst", "Writer")]
 
 

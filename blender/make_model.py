@@ -58,6 +58,8 @@ def run(model, export=True, join=True):
     mod.build(join=join)
     if export:
         for name, rel in mod.EXPORTS:
+            if getattr(mod, "AO_DISTANCE", 0.35):
+                avlib.bake_ao(name, distance=getattr(mod, "AO_DISTANCE", 0.35))
             avlib.export_glb(name, rel, animations=getattr(mod, "ANIMATED", True))
 
 

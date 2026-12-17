@@ -4,7 +4,6 @@ export const ISLAND = {
   grass: 34, // radius of the grass top (y = 0)
   sand: 37, // radius of the beach ring (a little lower, y = -0.4)
   walk: 32.8, // how far the player may walk from the centre
-  foam: 37.6, // first white foam ring in the sea
 };
 export const PLAZA_R = 5.4; // the paved circle around the fountain
 export const AGENT_DIST = 20; // how far each building stands from the fountain

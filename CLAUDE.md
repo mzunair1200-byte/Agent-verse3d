@@ -147,6 +147,8 @@ frontend/
                           _Eyes/_Light/_Window materials by name, robot status -> clip (<Model>_<Status>) cross-fades
     data/models.js        ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS: which .glb replaces which code-made model
     world/player.js       the explorer character (leg/arm pivots for walk cycle)
+    world/water.js        water shaders: sea (shallows, sun glints, beach foam), pond (real mirror via Reflector,
+                          skipped on Low), fountain (basin with caustics + ripples, falling curtain, 6 rim jets, spray)
     world/props.js        physics props: crate pyramids, beach balls, barrels, logs
     world/effects.js      paper plane (handoff), puff, tap ring, confetti, falling leaves
     world/buildWorld.js   assembles everything: sky, lights, colliders, player body (spawn -3.5, 4.5)
@@ -167,7 +169,8 @@ frontend/
 docs/EVENTS.md            the event contract for the backend
 blender/                  Blender 4.2+ model scripts (tested with 5.3). README = how to build + the rules
   avlib.py                shared toolkit: smooth shapes (blob/lathe/tube/torus/slab/rbox), palette, rig, pose
-                          baking (rot/aim/roll per bone, t = 0..1 loop), .glb export with the game's settings
+                          baking (rot/aim/roll per bone, t = 0..1 loop), AO bake to vertex colours (Cycles),
+                          .glb export with the game's settings
   make_model.py           build one model inside Blender (set MODEL at the top, Run Script)
   build_all.py            build + export every model: blender -b -P blender/build_all.py [-- names] [--save]
   models/                 planner, researcher, analyst, writer (robots), player, buildings (all 4 in one script)
