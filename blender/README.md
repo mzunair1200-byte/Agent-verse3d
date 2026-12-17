@@ -90,7 +90,7 @@ settings in `avlib.export_glb` (glTF Binary, +Y up, animation mode "Actions").
 | Materials ending in **`_Light`** | Glow and pulse while the agent works |
 | Materials ending in **`_Window`** (buildings) | Glow warm; the Lab's turn red on errors |
 | Player: empties named `Body`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R` at the same spots as `frontend/src/world/player.js` | The game swings those joints while you walk |
-| Flat colours, no image textures | The game turns every material into its cartoon toon shader and draws the ink outlines itself |
+| Flat colours, no image textures. Set roughness/metalness in `L.mat` | The game turns characters' materials into glossy clear-coated plastic and buildings' into satin, keeping your colour, roughness and metalness |
 | Soft shading is baked: `avlib.bake_ao` (Cycles, a few seconds) stores ambient occlusion in a colour attribute `AO` before export. A model script can set `AO_DISTANCE` (metres, `0` = off; buildings use 0) | The game multiplies it in, so creases and contact spots get soft shadows |
 | Keep a robot under ~25k triangles and ~600 KB | Phones load the whole island |
 

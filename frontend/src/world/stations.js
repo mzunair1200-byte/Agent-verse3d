@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AGENTS } from '../data/agents.js';
 import { buildRobot } from './robots.js';
-import { add, M, rnd, canvasTex, gradient, FONT, INK, toWorld } from './toolkit.js';
+import { add, M, rnd, canvasTex, surface, FONT, INK, toWorld } from './toolkit.js';
 
 // A simple cottage shell reused by three stations.
 // It goes into the station's `shell` group, which a Blender building replaces (models.js).
@@ -58,7 +58,7 @@ const BUILD = {
     for (const sx of [-1.1, 1.1]) add(board, new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6), '#8a5a3b', { x: sx, y: 1.3, outline: 0.06 });
     const wood = M('#e8d3ab');
     const bm = add(board, new THREE.BoxGeometry(2.4, 1.5, 0.08), '#ffffff', { y: 1.9, outline: 0.03 });
-    bm.material = [wood, wood, wood, wood, new THREE.MeshToonMaterial({ map: kan, gradientMap: gradient }), wood];
+    bm.material = [wood, wood, wood, wood, surface({ map: kan }), wood];
     const tbl = new THREE.Group();
     tbl.position.set(-3.3, 0, 1.4);
     g.add(tbl);

@@ -48,8 +48,7 @@ the player shoves props with impulses (heavy props push back). You can jump onto
 Trees and bushes are not physics bodies: they wobble on a spring when bumped (`stepNature`) and drop leaves.
 Island size lives in `world/layout.js` (grass radius 34, walk radius 32.8, named prop/scenery SPOTS).
 The 4 robots, the player and the 4 station buildings are Blender models (`frontend/public/models/*.glb`),
-made by Python scripts in `blender/` (see blender/README.md). Nature and yard props are code-built (toon shading
-+ inverted-hull outlines); nature uses lumpy merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is
+made by Python scripts in `blender/` (see blender/README.md). Nature and yard props are code-built; nature uses lumpy merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is
 2-3 draw calls; grass and flowers are instanced.
 **Blender only** for real models. Never suggest Unity or Unreal.
 How the models get in (`world/models.js`, list in `data/models.js`): the island first builds with the code-made
@@ -57,7 +56,11 @@ robots/player/houses, then each .glb downloads and replaces its code version (so
 the game). Robots: one AnimationMixer, clip `<Model>_<Status>` per status. Player: the .glb's empties
 Body/Head/Arm_L/R/Leg_L/R hand their parts to the code's pivot groups, so the walk cycle still works.
 Buildings: replace `station.shell` (the code house); yard fx props stay. Materials ending in `_Eyes`, `_Light`,
-`_Window` are special (blink/red on error, pulse, glow/red Lab windows). Outlines are normal-offset hulls.
+`_Window` are special (blink/red on error, pulse, glow/red Lab windows).
+Art direction (chosen by Zunair): "soft toy" look. Smooth light, satin MeshStandardMaterial everywhere
+(`toolkit.surface/M`), glossy clear-coated MeshPhysicalMaterial on robots/player, baked AO from Blender, a sky
+environment map (`world/environment.js`), Neutral tone mapping, soft shadows, NO ink outlines
+(`toolkit.OUTLINES = false`; the outline code is kept so the old cartoon look is one switch away).
 
 ## Run it
 
@@ -133,7 +136,8 @@ frontend/
     ui/TaskModal.jsx      "What should the agents work on?" window
     store/useRun.js       zustand store (phase, task, agents, feed, stats, near/dialog, report, taskOpen)
     input/input.js        shared input object, keyboard hook, IS_TOUCH
-    world/toolkit.js      toon material M(), add() with outline, seeded rnd, canvasTex, toWorld
+    world/toolkit.js      materials surface()/M(), add() (outline only if OUTLINES), lumpy blobs, seeded rnd, canvasTex, toWorld
+    world/environment.js  sky environment map (soft light + reflections for every material)
     world/layout.js       island size constants + SPOTS (reserved places for props, pond, dock, picnic)
     world/island.js       sea, beach, plaza, fountain, paths, lamps, benches, signpost, pond, scattered nature, grass/flowers, clouds, dock
     world/nature.js       builders: oak, pine, palm, bush, rock, stump, mushrooms, bench
@@ -143,7 +147,7 @@ frontend/
     world/robots.js       one distinct robot per agent (build + per-status personality poses): Planner (legs, cap,
                           clipboard), Researcher (hovers, glasses, dish, book), Analyst (treads, TV face, gauge,
                           beaker), Writer (unicycle, beret, quill, notepad). animateRobot() runs every frame.
-    world/models.js       loads the Blender .glb files (robots, player, buildings): toon materials + ink outlines,
+    world/models.js       loads the Blender .glb files (robots, player, buildings): glossy toy / satin materials + AO,
                           _Eyes/_Light/_Window materials by name, robot status -> clip (<Model>_<Status>) cross-fades
     data/models.js        ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS: which .glb replaces which code-made model
     world/player.js       the explorer character (leg/arm pivots for walk cycle)

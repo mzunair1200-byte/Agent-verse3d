@@ -10,23 +10,24 @@
 //   - the Lab's windows still turn red when the Analyst hits an error
 //
 // The mechanics:
-//   - Materials: every Blender material becomes the same cartoon toon material the
-//     rest of the world uses, plus a dark ink outline. A few are special, found by
-//     the end of their name:
+//   - Materials: every Blender material becomes a "soft toy" material: glossy
+//     plastic for the characters (a clear coat over the colour, like a vinyl toy),
+//     satin for buildings. They pick up the sky environment map for soft light and
+//     reflections. A few materials are special, found by the end of their name:
 //       "..._Eyes"   robot eyes: blink, and turn red on errors
 //       "..._Light"  a robot's glowing light (bulb, badge, pom-pom): pulses while working
 //       "..._Window" building windows: glow (the Lab's go red on errors)
 //   - Shading: Blender bakes soft "ambient occlusion" (darker creases) into each
 //     model's vertex colours; it is multiplied into the colour here.
-//   - Outlines: a copy of each part, pushed outwards along its normals and drawn
-//     inside-out in ink. That hugs the shape better than scaling the part up.
+//   - Outlines (only in the old cartoon look, toolkit OUTLINES): a copy of each part,
+//     pushed outwards along its normals and drawn inside-out in ink.
 //   - Animations: one AnimationMixer per robot. Clip names end with the status
 //     (Analyst_Thinking -> Thinking); switching status cross-fades between clips.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS } from '../data/models.js';
-import { gradient, OUTLINE, M } from './toolkit.js';
+import { gradient, OUTLINE, OUTLINES, M } from './toolkit.js';
 
 // Which clip each status plays. If a model has no clip for a status, the next name is tried.
 const CLIPS_FOR = {
@@ -58,7 +59,7 @@ function load(path, what, onLoad) {
 
 // Baked ambient occlusion (blender/avlib.bake_ao) arrives as vertex colours: 0 = fully
 // shaded crease, 1 = open. Lift it a bit so creases go soft-dark, not black.
-const AO_LIFT = 0.35;
+const AO_LIFT = OUTLINES ? 0.35 : 0.18;
 const lifted = new WeakSet();
 function prepareAO(geometry) {
   const c = geometry.attributes.color;
@@ -73,25 +74,40 @@ function prepareAO(geometry) {
   return true;
 }
 
-// Turn a Blender (glTF) material into the game's toon material. Shared per source material
-// (one version with baked AO, one without).
-function toonFrom(src, cache, ao = false) {
+// Turn a Blender (glTF) material into the game's material. Shared per source material
+// (one version with baked AO, one without). glossy = vinyl-toy clear coat (characters).
+function materialFrom(src, cache, ao = false, glossy = true) {
   const key = ao ? `${src.uuid}:ao` : src.uuid;
   if (cache.has(key)) return cache.get(key);
   const lit = src.emissive && (src.emissive.r || src.emissive.g || src.emissive.b);
-  const mat = new THREE.MeshToonMaterial({
+  const common = {
     name: src.name,
     color: src.color,
     map: src.map,
-    gradientMap: gradient,
     emissive: lit ? src.emissive : new THREE.Color(0, 0, 0),
-    emissiveIntensity: lit ? 0.6 : 0,
     transparent: src.transparent,
     opacity: src.opacity,
     side: src.transparent ? THREE.DoubleSide : THREE.FrontSide,
     depthWrite: !src.transparent,
     vertexColors: ao,
-  });
+  };
+  let mat;
+  if (OUTLINES) {
+    mat = new THREE.MeshToonMaterial({ ...common, gradientMap: gradient, emissiveIntensity: lit ? 0.6 : 0 });
+  } else {
+    const metal = src.metalness ?? 0;
+    const rough = Math.min(0.8, src.roughness ?? 0.5);
+    mat = glossy
+      ? new THREE.MeshPhysicalMaterial({
+          ...common,
+          emissiveIntensity: lit ? 1.3 : 0,
+          roughness: rough,
+          metalness: metal,
+          clearcoat: metal > 0.3 || src.transparent ? 0 : 0.6, // a thin shiny layer over the colour
+          clearcoatRoughness: 0.25,
+        })
+      : new THREE.MeshStandardMaterial({ ...common, emissiveIntensity: lit ? 1.0 : 0, roughness: Math.max(0.55, rough), metalness: metal });
+  }
   cache.set(key, mat);
   return mat;
 }
@@ -119,20 +135,21 @@ function addInk(mesh, width) {
   mesh.add(hull);
 }
 
-/** Give every part of a model toon materials, shadows and outlines.
+/** Give every part of a model its materials, shadows (and outlines in the cartoon look).
+ *  kind: 'robot' | 'player' | 'building'.
  *  special(name, mesh, src) may return a material to use instead (eyes, windows...). */
-function dress(model, width, special) {
+function dress(model, kind, special) {
   const cache = new Map();
   const meshes = [];
   model.traverse((o) => o.isMesh && meshes.push(o));
   for (const o of meshes) {
     const src = o.material;
-    const mat = special?.(src.name, o, src) ?? toonFrom(src, cache, prepareAO(o.geometry));
+    const mat = special?.(src.name, o, src) ?? materialFrom(src, cache, prepareAO(o.geometry), kind !== 'building');
     o.material = mat;
     o.castShadow = !mat.transparent;
     o.receiveShadow = true;
     const glowing = /_(Eyes|Light|Window|Blush)$/.test(src.name);
-    if (!mat.transparent && !glowing) addInk(o, width);
+    if (OUTLINES && !mat.transparent && !glowing) addInk(o, INK_WIDTH[kind]);
   }
 }
 
@@ -159,8 +176,11 @@ function attachRobot(n, gltf) {
   const eyes = [];
   let eyeMat = null;
   let lightMat = null;
-  const glow = (c, k) => new THREE.MeshToonMaterial({ color: c, emissive: c, emissiveIntensity: k, gradientMap: gradient });
-  dress(model, INK_WIDTH.robot, (name, mesh, src) => {
+  const glow = (c, k) =>
+    OUTLINES
+      ? new THREE.MeshToonMaterial({ color: c, emissive: c, emissiveIntensity: k, gradientMap: gradient })
+      : new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k * 1.6, roughness: 0.3 });
+  dress(model, 'robot', (name, mesh, src) => {
     if (is(name, 'Eyes')) {
       eyes.push(mesh);
       return (eyeMat ??= glow(src.color, 0.9)); // one material for every eye part
@@ -242,7 +262,7 @@ export function loadPlayerModel(player, onReady) {
       console.warn('player.glb is missing a joint (Body, Head, Arm_L/R, Leg_L/R); keeping the built-in player.');
       return;
     }
-    dress(model, INK_WIDTH.player);
+    dress(model, 'player');
     Object.values(joints).forEach((group, i) => {
       // Hide the code-made parts that hang straight off this joint (not the child joints).
       for (const c of group.children) if (c.isMesh) c.visible = false;
@@ -266,7 +286,7 @@ export function loadBuildingModels(stations, onReady) {
     if (!station?.shell) continue;
     load(path, `${id} building`, (gltf) => {
       const model = gltf.scene;
-      dress(model, INK_WIDTH.building, (name) => {
+      dress(model, 'building', (name) => {
         if (!is(name, 'Window')) return null;
         // The Lab's windows already have a material that turns red on errors: reuse it.
         return station.fx.windowMat ?? (warmWindows ??= M('#fff3b0', '#ffd76a'));

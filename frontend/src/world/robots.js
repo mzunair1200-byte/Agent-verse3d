@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AGENTS } from '../data/agents.js';
-import { add, M, INK } from './toolkit.js';
+import { add, M, INK, surface } from './toolkit.js';
 import { animateModel } from './models.js';
 
 const DARK = '#3f3a52';
@@ -122,7 +122,7 @@ const BODY = {
     bowl.rotation.x = 0.5;
     dish.add(bowl);
     add(bowl, new THREE.SphereGeometry(0.24, 16, 8, 0, Math.PI * 2, Math.PI * 0.62, Math.PI * 0.38), SKIN, {
-      y: 0.24, mat: new THREE.MeshToonMaterial({ color: SKIN, side: THREE.DoubleSide }), outline: 0.04,
+      y: 0.24, mat: surface({ color: SKIN, side: THREE.DoubleSide }), outline: 0.04,
     });
     add(bowl, new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4), DARK, { y: 0.08 });
     const ball = add(bowl, new THREE.SphereGeometry(0.05, 8, 6), c, { y: 0.17, mat: ballMat, outline: 0.15 });
@@ -201,7 +201,7 @@ const BODY = {
     const liquidMat = M('#4ade80', '#22c55e', true);
     add(beaker, new THREE.CylinderGeometry(0.075, 0.075, 0.12, 12), '#4ade80', { y: -0.04, mat: liquidMat, cast: false });
     add(beaker, new THREE.CylinderGeometry(0.09, 0.085, 0.26, 12, 1, true), '#ffffff', {
-      mat: new THREE.MeshToonMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.45, side: THREE.DoubleSide }), cast: false,
+      mat: surface({ color: '#e0f2fe', transparent: true, opacity: 0.45, side: THREE.DoubleSide }), cast: false,
     });
     add(beaker, new THREE.TorusGeometry(0.09, 0.015, 5, 14), '#e0f2fe', { y: 0.13, rx: Math.PI / 2, cast: false });
     parts.beaker = beaker;
