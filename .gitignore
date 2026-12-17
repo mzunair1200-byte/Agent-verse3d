@@ -10,3 +10,7 @@ backend/.secret_key
 backend/*.db
 __pycache__/
 .pytest_cache/
+
+# Blender backup files (the .blend itself is committed)
+*.blend1
+*.blend2

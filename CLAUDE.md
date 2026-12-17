@@ -49,7 +49,10 @@ Trees and bushes are not physics bodies: they wobble on a spring when bumped (`s
 Island size lives in `world/layout.js` (grass radius 34, walk radius 32.8, named prop/scenery SPOTS).
 All 3D models are currently code-built (toon shading + inverted-hull outlines). Nature uses lumpy
 merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw calls; grass and flowers are instanced.
-**Blender only** for real models later. Never suggest Unity or Unreal.
+**Blender only** for real models. Never suggest Unity or Unreal. The Blender pipeline lives in `blender/`
+(scripts + README with the rules a `.glb` must follow). A robot listed in `frontend/src/data/models.js` is
+loaded from `frontend/public/models/robots/<id>.glb` and replaces the code robot (`world/models.js`); the
+Analyst is the first one. Others still use the code robots in `robots.js`.
 
 ## Run it
 
@@ -134,6 +137,9 @@ frontend/
     world/robots.js       one distinct robot per agent (build + per-status personality poses): Planner (legs, cap,
                           clipboard), Researcher (hovers, glasses, dish, book), Analyst (treads, TV face, gauge,
                           beaker), Writer (unicycle, beret, quill, notepad). animateRobot() runs every frame.
+    world/models.js       loads Blender robots (.glb): toon materials + outlines, "Eyes"/"Light" materials by name,
+                          one AnimationMixer per robot, status -> clip (<Robot>_<Status>) cross-fades
+    data/models.js        ROBOT_MODELS: which agents use a Blender .glb (path under frontend/public/)
     world/player.js       the explorer character (leg/arm pivots for walk cycle)
     world/props.js        physics props: crate pyramids, beach balls, barrels, logs
     world/effects.js      paper plane (handoff), puff, tap ring, confetti, falling leaves
@@ -153,6 +159,9 @@ frontend/
     store/useHistory.js   run history: list, open (viewing) and delete past runs via runsApi
     ui/HistoryPanel.jsx   "My runs" window (opened from the account row); old reports open in ReportModal
 docs/EVENTS.md            the event contract for the backend
+blender/                  Blender 4.2+ scripts: 01_setup_scene (palette, guides), 02_analyst_robot (parts, 7-bone
+                          rig, 6 status actions), 03_export_glb (export + checks); README = rules for models
+frontend/public/models/   exported .glb files (robots/analyst.glb)
 backend/
   app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
   app/config.py           settings from env / backend/.env; secret key auto-generated to .secret_key
@@ -240,8 +249,8 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
    Python for the Analyst.
 6. Done: limits per user and for the whole site (`app/limits.py`, numbers in `backend/.env`).
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
-8. Blender models (`.glb`) replacing the primitive robots, character and buildings; animations as NLA
-   actions (idle, walk, thinking, error, celebrate) played with drei `useAnimations`.
+8. Blender models (`.glb`): pipeline done and the Analyst replaced (a scripted blockout for Zunair to refine).
+   Still to do: Planner, Researcher, Writer robots, then the player (Idle/Walk/Run/Jump) and buildings.
 9. A light/dark or day/night toggle.
 10. Hosting: `vercel.json` deploys frontend + backend as one Vercel project (README, "Deploy to Vercel"); Docker/Fly also
    set up. Vercel needs PostgreSQL; PostgreSQL, the Docker image and the Vercel deploy itself are untested.

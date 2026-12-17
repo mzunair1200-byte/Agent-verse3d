@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AGENTS } from '../data/agents.js';
 import { add, M, INK } from './toolkit.js';
+import { animateModel } from './models.js';
 
 const DARK = '#3f3a52';
 const SCREEN = '#1d1a2e';
@@ -409,6 +410,13 @@ const RED = new THREE.Color('#ef4444');
 
 /** Called every frame: personality pose + eyes, blinking and the glowing light. */
 export function animateRobot(n, status, time, dt, changed) {
+  if (n.model) animateModel(n, status, dt); // a Blender robot plays its own animations (models.js)
+  else posePrimitive(n, status, time, dt);
+  colourAndBlink(n, status, time, changed);
+}
+
+// The code-made robot: ease towards this agent's personality pose.
+function posePrimitive(n, status, time, dt) {
   const want = PERSONA[n.id](status, time, n, dt);
   const k = 1 - Math.exp(-dt * 10); // smooth, frame-rate independent easing
   const p = n.pose;
@@ -423,7 +431,10 @@ export function animateRobot(n, status, time, dt, changed) {
   const [L, R] = n.arms;
   L.rotation.set(-p.lf, 0, -p.lo);
   R.rotation.set(-p.rf, 0, p.ro);
+}
 
+// Eyes turn red on errors, blink now and then; the light glows while the agent works.
+function colourAndBlink(n, status, time, changed) {
   if (changed) {
     const col = status === 'error' ? RED : new THREE.Color(n.color);
     n.eyeMat.color.copy(col);
