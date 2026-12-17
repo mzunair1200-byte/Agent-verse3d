@@ -1,91 +1,100 @@
 # Blender → AgentVerse 3D
 
-Models made here replace the code-made robots in the game. The pipeline is: **model + animate in Blender →
-export a `.glb` → the game loads it and plays your animation for each agent status**.
+Every 3D model in the game that isn't nature or a small prop comes from here:
 
-The Analyst already goes through it: `02_analyst_robot.py` builds a starter Analyst (low-poly parts, a rig and
-6 animations), and its export is in `frontend/public/models/robots/analyst.glb`. Use it as your template, then
-make it yours.
+| Model | Script | Exported to (`frontend/public/models/`) | In the game |
+|---|---|---|---|
+| Planner robot | `models/planner.py` | `robots/planner.glb` | 8 bones, 6 status animations |
+| Researcher robot | `models/researcher.py` | `robots/researcher.glb` | 10 bones (hover jet, dish, page flip), 6 animations |
+| Analyst robot | `models/analyst.py` | `robots/analyst.glb` | tank treads, chest gauge needle, 6 animations |
+| Writer robot | `models/writer.py` | `robots/writer.glb` | unicycle wheel, scarf, quill, 6 animations |
+| Player (explorer kid) | `models/player.py` | `player.glb` | 6 joints; the game swings them while walking |
+| 4 station buildings | `models/buildings.py` | `buildings/<agent>.glb` | tower, library, lab, cottage |
 
-Needs **Blender 4.2 or newer**.
+The models are **written as Python** (Blender's `bpy`), not clicked together. That means:
+- they can be rebuilt any time, exactly the same, in a few seconds;
+- a change ("make the Planner's cap taller") is a one-line edit and a re-run;
+- the `.glb` files in the repo always match the scripts.
+
+You can still sculpt and tweak by hand in Blender afterwards (see "Hand edits" below).
+
+Needs **Blender 4.2 or newer** (tested with 5.3).
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `01_setup_scene.py` | Run once in a new file: metric units, 24 fps, the game's colour palette as materials, and reference guides (2.2 m height, facing arrow, yard size) |
-| `02_analyst_robot.py` | Builds the Analyst: 32 parts, a 7-bone rig, 6 animations. Running it again **rebuilds it from scratch**, so only rerun it to start over |
-| `03_export_glb.py` | Exports a robot collection to `frontend/public/models/robots/<name>.glb` with the right settings, then checks the file |
+| `avlib.py` | The shared toolkit: smooth shape makers (`blob`, `lathe`, `tube`, `torus`, `slab`, `rbox`), the colour palette, rigging, animation baking and the `.glb` export with the game's settings. Read its top comment first |
+| `make_model.py` | Build **one** model inside the Blender window (and export it) |
+| `build_all.py` | Build and export **every** model from the command line, no clicking |
+| `models/*.py` | One script per model: its parts, bones and one pose function per animation |
 
-## First time: get the Analyst into Blender (about 5 minutes)
+## Build a model in the Blender window
 
-1. Get the latest code. In `E:\web semester project\Agent-verse3d`, run `git pull`.
-2. Open Blender and choose **File → New → General**. Then **File → Save As** and save it as
-   `E:\web semester project\Agent-verse3d\blender\analyst.blend`.
-   It must be saved in this folder, because that's how the export script finds the game.
-3. Go to the **Scripting** tab (top of the window). In the text editor, click **Open**, pick `01_setup_scene.py`,
-   and click **▶ Run Script**.
-4. Do the same with `02_analyst_robot.py`. The Analyst appears.
-5. Go back to the **Layout** tab and press **Numpad 1** (Front view). You're looking at the robot's face. Press **Space** to play the Idle animation.
-6. To see the other animations:
-   1. Click the armature (`Analyst_Rig`).
-   2. Open the **Animation** tab.
-   3. In the Dope Sheet, switch to **Action Editor**.
-   4. Pick `Analyst_Thinking`, `Analyst_Error` and so on from the action list.
+1. `git pull` in `E:\web semester project\Agent-verse3d`.
+2. Open Blender → **File → New → General**. Delete the default cube, camera and light (A, then X) if you like; the script ignores them.
+3. **Scripting** tab → **Text → Open** → pick `blender\make_model.py`.
+4. At the top, set `MODEL = "planner"` (or `researcher`, `analyst`, `writer`, `player`, `buildings`).
+5. Press **▶ Run Script** (Alt+P). The model appears in its own collection and its `.glb` is written into the game.
+6. Back in **Layout**: **Numpad 1** = front view (its face), **Space** = play.
+   To see the other animations: select the rig → **Dope Sheet → Action Editor** → pick `Planner_Thinking`, `Planner_Error`...
+7. Run the game (`cd frontend`, `npm run dev`) and walk to the station.
 
-## Make it yours
+Running the script again rebuilds the model **from scratch** (the collection is wiped first).
 
-- **Shapes:** select a part and press **Tab** to edit it.
-  - Every part is a separate object, so you can delete, replace or add parts freely.
-  - Boxes have a **Bevel** modifier (Modifier panel). Raise its width for rounder edges.
-  - Keep each robot under about **3,000 triangles**. Turn on Overlays → Statistics to see the count.
-- **New parts must follow a bone.**
-  1. Select the part.
-  2. Shift-select the armature.
-  3. Switch to Pose Mode and click the bone (Head, Arm_L…).
-  4. Press **Ctrl+P → Bone**.
-  The robot is rigid like real metal, so it needs no weight painting.
-- **Colours:** use the palette materials from `01_setup_scene.py`, so the robot matches the game.
-- **Animations:** select the rig, pick an action in the Action Editor, go to Pose Mode, move bones, and press **I** to insert keyframes.
-  - Keep frame 1 and frame 49 identical so the loop is seamless.
-  - The game crossfades between animations, so poses can be different without popping.
+## Build everything at once (command line)
 
-## Export to the game
+```bat
+"C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" -b -P blender\build_all.py
+"C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" -b -P blender\build_all.py -- planner writer
+"C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" -b -P blender\build_all.py -- --save
+```
+`--save` also writes `blender/blend/<model>.blend` so you can open each model as a normal Blender file.
+That folder is not committed (the scripts are the source of truth).
 
-1. Save the `.blend`.
-2. Open `03_export_glb.py` in the Scripting tab. Check `ROBOT = "Analyst"` at the top (the collection name).
-3. Click **Run Script**. It writes `frontend/public/models/robots/analyst.glb` and prints the triangle count and animations. On Windows, open Window → Toggle System Console to see the printout.
-4. Run the game: `cd frontend`, then `npm run dev`. Walk to the Lab; your robot is there.
-5. Commit the `.blend` and the `.glb`, then push.
+## Changing a model
 
-## The rules (the game relies on these)
+**Best way: edit its script.** Each part is one line, for example in `models/planner.py`:
+```python
+L.blob("CapCrown", (0.36, 0.33, 0.085), m["body"], loc=(0, 0.02, 2.34), rot=(-7, 0, 0), e=(0.5, 0.75))
+```
+`size` is the full width/depth/height in metres, `loc` is where its centre goes, `e` how boxy or round it is. Change, re-run, done.
+
+**Animations** are small functions. `t` runs from 0 to 1 over the loop and the function returns how each bone is posed:
+```python
+def thinking(t):
+    step = wave(t, 4)                                        # 4 steps per loop
+    return {
+        "Root": {"rot": (0, 0, 22 * wave(t, 1))},            # turn side to side, once per loop
+        "Leg_L": {"rot": (-22 * step, 0, 0)},                # legs swing against each other
+        "Leg_R": {"rot": (22 * step, 0, 0)},
+        "Head": {"rot": (12, 10, -6)},                       # head down, tilted: pondering
+    }
+```
+- `loc` metres, `rot` degrees (around the armature's axes at the bone's start), `s` scale.
+- `aim` = the direction the bone should point (easier than angles for arms). `roll` turns it around itself.
+- `L.wave(t, cycles)` is a smooth back-and-forth that loops perfectly; `L.pulse(t, at)` is a quick bump.
+
+**Hand edits in Blender** work too (sculpting, moving parts, re-timing keys). Two rules: don't re-run the script
+afterwards (it rebuilds from scratch), and export with `L.export_glb(...)` or the glTF exporter using the
+settings in `avlib.export_glb` (glTF Binary, +Y up, animation mode "Actions").
+
+## The rules the game relies on
 
 | Rule | Why |
 |---|---|
-| 1 unit = 1 metre, robot about 2–2.5 m tall, **feet at the origin** | It stands on the ground at the right size |
-| **Faces -Y**: you see its face in Front view (Numpad 1) | It faces the player and the plaza |
-| One collection per robot (`Analyst`), holding its parts + one armature | The export takes exactly that collection |
-| Material named **`Eyes`** | Turns red on errors and blinks |
-| Material named **`Light`** | Glows while the agent works |
-| Actions named **`<Robot>_<Status>`**: `_Idle`, `_Waiting`, `_Thinking`, `_Tool`, `_Done`, `_Error` | The game plays the one matching the agent's status. Missing ones fall back to Thinking/Idle |
-| Every action has the **shield (Fake User)** on | Otherwise Blender may drop unused actions on save |
-| A part never has the **same name as a bone** | The game moves bones by name; the export script checks this |
-| Flat colours only (no image textures needed) | The game turns every material into its cartoon toon shader and adds the outlines itself |
+| 1 unit = 1 metre, standing on z = 0 | Right size, feet on the ground |
+| Faces **-Y** (you see the face in Front view, Numpad 1) | It faces the player and the plaza |
+| Robots: one action per status, named `<Model>_<Status>`: `Idle`, `Waiting`, `Thinking`, `Tool`, `Done`, `Error` | The game plays the one matching the agent's status (missing ones fall back to Thinking/Idle) |
+| Materials ending in **`_Eyes`** | Blink and turn red on errors |
+| Materials ending in **`_Light`** | Glow and pulse while the agent works |
+| Materials ending in **`_Window`** (buildings) | Glow warm; the Lab's turn red on errors |
+| Player: empties named `Body`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R` at the same spots as `frontend/src/world/player.js` | The game swings those joints while you walk |
+| Flat colours, no image textures | The game turns every material into its cartoon toon shader and draws the ink outlines itself |
+| Keep a robot under ~25k triangles and ~600 KB | Phones load the whole island |
 
-## Next robots (Planner, Researcher, Writer)
+## Adding a new model
 
-1. Start a new `.blend` in this folder (e.g. `planner.blend`) and run `01_setup_scene.py`.
-2. Model the robot in a collection named `Planner`, with an armature and actions `Planner_Idle`, `Planner_Thinking`
-   and so on. Use the Analyst file as a reference for the setup.
-   - Personalities to aim for are described at the top of `frontend/src/world/robots.js`.
-3. Set `ROBOT = "Planner"` in `03_export_glb.py` and run it.
-4. Add one line to `frontend/src/data/models.js`:
-   ```js
-   planner: 'models/robots/planner.glb',
-   ```
-
-## Without the Blender window (optional)
-
-```bash
-blender --background --python blender/02_analyst_robot.py -- --export frontend/public/models/robots/analyst.glb
-```
+1. Copy the closest script in `models/` (e.g. `writer.py`) to `models/<name>.py`; rename the parts, keep `NAME`, `EXPORTS` and `build(join)`.
+2. Build it with `MODEL = "<name>"` in `make_model.py`, and add it to the `ALL` list in `build_all.py`.
+3. Point the game at the `.glb` in `frontend/src/data/models.js`.

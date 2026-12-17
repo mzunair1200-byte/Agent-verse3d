@@ -12,6 +12,7 @@ import { buildRobot } from './robots.js';
 import { add, M, rnd, canvasTex, gradient, FONT, INK, toWorld } from './toolkit.js';
 
 // A simple cottage shell reused by three stations.
+// It goes into the station's `shell` group, which a Blender building replaces (models.js).
 function house(g, { w, d, h, roof, roofH = 2.2, chimney, windowMat }) {
   add(g, new THREE.BoxGeometry(w, h, d), '#fbf1e0', { y: h / 2, outline: 0.02 });
   add(g, new THREE.ConeGeometry(Math.max(w, d) * 0.82, roofH, 4), roof, { y: h + roofH / 2, ry: Math.PI / 4, outline: 0.02 });
@@ -22,15 +23,17 @@ function house(g, { w, d, h, roof, roofH = 2.2, chimney, windowMat }) {
   if (chimney) add(g, new THREE.BoxGeometry(0.55, 1.4, 0.55), '#c26b4a', { x: w * 0.25, y: h + 1.2, z: -d * 0.15, outline: 0.04 });
 }
 
-// Station factories. Each returns { npc, fx } and pushes colliders.
+// Station factories. Each gets the yard group g, an fx bag and the `shell` group
+// (the house itself, swapped for a Blender building when that loads).
+// Each returns { npc, solids, labelY }.
 const BUILD = {
-  planner(g, fx) {
-    add(g, new THREE.CylinderGeometry(1.9, 2.2, 4.4, 10), '#fbf1e0', { y: 2.2, outline: 0.02 });
-    add(g, new THREE.ConeGeometry(2.6, 2.4, 10), '#8b5cf6', { y: 5.6, outline: 0.02 });
-    add(g, new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), '#3f3a52', { y: 7.4 });
+  planner(g, fx, shell) {
+    add(shell, new THREE.CylinderGeometry(1.9, 2.2, 4.4, 10), '#fbf1e0', { y: 2.2, outline: 0.02 });
+    add(shell, new THREE.ConeGeometry(2.6, 2.4, 10), '#8b5cf6', { y: 5.6, outline: 0.02 });
+    add(shell, new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), '#3f3a52', { y: 7.4 });
     fx.flag = add(g, new THREE.BoxGeometry(0.9, 0.55, 0.04), '#fde047', { x: 0.47, y: 7.85, outline: 0.06 });
-    add(g, new THREE.BoxGeometry(0.95, 1.7, 0.12), '#8a5a3b', { y: 0.85, z: 2.08, outline: 0.04 });
-    for (const a of [-0.6, 0.6]) add(g, new THREE.BoxGeometry(0.5, 0.7, 0.1), '#fff3b0', { x: Math.sin(a) * 2.0, y: 3.0, z: Math.cos(a) * 2.0, ry: a, emissive: '#ffd76a', outline: 0.05 });
+    add(shell, new THREE.BoxGeometry(0.95, 1.7, 0.12), '#8a5a3b', { y: 0.85, z: 2.08, outline: 0.04 });
+    for (const a of [-0.6, 0.6]) add(shell, new THREE.BoxGeometry(0.5, 0.7, 0.1), '#fff3b0', { x: Math.sin(a) * 2.0, y: 3.0, z: Math.cos(a) * 2.0, ry: a, emissive: '#ffd76a', outline: 0.05 });
     const kan = canvasTex(512, 320, (c) => {
       c.fillStyle = '#ffffff';
       c.fillRect(0, 0, 512, 320);
@@ -70,8 +73,8 @@ const BUILD = {
     };
   },
 
-  researcher(g, fx) {
-    house(g, { w: 4.4, d: 3.6, h: 3.0, roof: '#14b8c4' });
+  researcher(g, fx, shell) {
+    house(shell, { w: 4.4, d: 3.6, h: 3.0, roof: '#14b8c4' });
     const cols = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#8b5cf6'];
     for (let i = 0; i < 5; i++) add(g, new THREE.BoxGeometry(1.6 - i * 0.08, 0.42, 1.15), cols[i], { x: -3.3, y: 0.21 + i * 0.43, z: 1.0, ry: i % 2 ? 0.25 : -0.15, outline: 0.04 });
     const tel = new THREE.Group();
@@ -106,9 +109,9 @@ const BUILD = {
     return { npc, solids: [[0, 0, 2.5], [-3.3, 1.0, 0.9], [3.2, 0.6, 0.5]], labelY: 6.4 };
   },
 
-  analyst(g, fx) {
+  analyst(g, fx, shell) {
     fx.windowMat = M('#fff3b0', '#ffd76a', true);
-    house(g, { w: 4.6, d: 3.6, h: 3.0, roof: '#f59e0b', chimney: true, windowMat: fx.windowMat });
+    house(shell, { w: 4.6, d: 3.6, h: 3.0, roof: '#f59e0b', chimney: true, windowMat: fx.windowMat });
     // Chart screen: redrawn when an error happens (KeyError!) and when fixed.
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -184,8 +187,8 @@ const BUILD = {
     return { npc: buildRobot(g, 'analyst', 1.6, 3.2), solids: [[0, 0, 2.6], [-3.4, 1.4, 0.9], [3.3, 1.3, 1.0]], labelY: 6.4 };
   },
 
-  writer(g, fx) {
-    house(g, { w: 4.0, d: 3.4, h: 2.8, roof: '#3b82f6', chimney: true });
+  writer(g, fx, shell) {
+    house(shell, { w: 4.0, d: 3.4, h: 2.8, roof: '#3b82f6', chimney: true });
     fx.pencil = new THREE.Group();
     fx.pencil.position.set(-3.0, 0, 0.6);
     fx.pencil.rotation.z = 0.35;
@@ -219,7 +222,9 @@ export function buildStations(root, colliders) {
     root.add(g);
     add(g, new THREE.CylinderGeometry(4.6, 4.8, 0.14, 32), '#e6d8b8', { y: 0.07, cast: false }); // yard
     const fx = {};
-    const s = BUILD[id](g, fx);
+    const shell = new THREE.Group();
+    g.add(shell);
+    const s = BUILD[id](g, fx, shell);
     for (const [lx, lz, r] of s.solids) {
       const p = toWorld(g, lx, 0, lz);
       colliders.push({ x: p.x, z: p.z, r });
@@ -232,6 +237,7 @@ export function buildStations(root, colliders) {
       id,
       group: g,
       fx,
+      shell,
       npc: s.npc,
       npcPos: npcWorld,
       front: npcWorld.clone().addScaledVector(toPlaza, 2.4),

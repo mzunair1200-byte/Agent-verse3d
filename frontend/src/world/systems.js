@@ -472,7 +472,7 @@ export function animateStations(w, time, dt) {
         });
         fx.smoke.forEach((s) => {
           const k = (s.userData.k + time * 0.18) % 1;
-          s.position.set(1.15 + Math.sin(k * 9) * (0.3 + k * 1.2), 4.6 + k * 5, -0.55 + Math.cos(k * 7) * (0.3 + k * 0.8));
+          s.position.set(1.15 + Math.sin(k * 9) * (0.3 + k * 1.2), 5.0 + k * 5, -0.55 + Math.cos(k * 7) * (0.3 + k * 0.8));
           s.scale.setScalar(0.7 + k * 1.6);
         });
       }
@@ -481,7 +481,7 @@ export function animateStations(w, time, dt) {
         s.visible = steaming;
         if (!steaming) return;
         const k = (s.userData.k + time * 0.35) % 1;
-        s.position.set(1.15 + Math.sin(k * 6) * 0.3, 4.4 + k * 2.5, -0.55);
+        s.position.set(1.15 + Math.sin(k * 6) * 0.3, 5.0 + k * 2.5, -0.55);
         s.scale.setScalar(0.5 + k * 1.3);
       });
       fx.bubbles.forEach((bb) => {

@@ -47,12 +47,17 @@ The player is NOT a Rapier body: player movement and static collisions are circl
 the player shoves props with impulses (heavy props push back). You can jump onto crates/barrels/logs.
 Trees and bushes are not physics bodies: they wobble on a spring when bumped (`stepNature`) and drop leaves.
 Island size lives in `world/layout.js` (grass radius 34, walk radius 32.8, named prop/scenery SPOTS).
-All 3D models are currently code-built (toon shading + inverted-hull outlines). Nature uses lumpy
-merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is 2-3 draw calls; grass and flowers are instanced.
-**Blender only** for real models. Never suggest Unity or Unreal. The Blender pipeline lives in `blender/`
-(scripts + README with the rules a `.glb` must follow). A robot listed in `frontend/src/data/models.js` is
-loaded from `frontend/public/models/robots/<id>.glb` and replaces the code robot (`world/models.js`); the
-Analyst is the first one. Others still use the code robots in `robots.js`.
+The 4 robots, the player and the 4 station buildings are Blender models (`frontend/public/models/*.glb`),
+made by Python scripts in `blender/` (see blender/README.md). Nature and yard props are code-built (toon shading
++ inverted-hull outlines); nature uses lumpy merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is
+2-3 draw calls; grass and flowers are instanced.
+**Blender only** for real models. Never suggest Unity or Unreal.
+How the models get in (`world/models.js`, list in `data/models.js`): the island first builds with the code-made
+robots/player/houses, then each .glb downloads and replaces its code version (so a missing file never breaks
+the game). Robots: one AnimationMixer, clip `<Model>_<Status>` per status. Player: the .glb's empties
+Body/Head/Arm_L/R/Leg_L/R hand their parts to the code's pivot groups, so the walk cycle still works.
+Buildings: replace `station.shell` (the code house); yard fx props stay. Materials ending in `_Eyes`, `_Light`,
+`_Window` are special (blink/red on error, pulse, glow/red Lab windows). Outlines are normal-offset hulls.
 
 ## Run it
 
@@ -133,13 +138,14 @@ frontend/
     world/island.js       sea, beach, plaza, fountain, paths, lamps, benches, signpost, pond, scattered nature, grass/flowers, clouds, dock
     world/nature.js       builders: oak, pine, palm, bush, rock, stump, mushrooms, bench
     world/physics.js      Rapier setup: ground, static pillars, addBody(), fixed 60 Hz step, reset()
-    world/stations.js     4 buildings + fx refs (orbiting books, fire/smoke/siren, pencil...); robots come from robots.js
+    world/stations.js     4 stations: code house in a `shell` group (replaced by the Blender building) + yard and fx
+                          refs (orbiting books, fire/smoke/siren, pencil...); robots come from robots.js
     world/robots.js       one distinct robot per agent (build + per-status personality poses): Planner (legs, cap,
                           clipboard), Researcher (hovers, glasses, dish, book), Analyst (treads, TV face, gauge,
                           beaker), Writer (unicycle, beret, quill, notepad). animateRobot() runs every frame.
-    world/models.js       loads Blender robots (.glb): toon materials + outlines, "Eyes"/"Light" materials by name,
-                          one AnimationMixer per robot, status -> clip (<Robot>_<Status>) cross-fades
-    data/models.js        ROBOT_MODELS: which agents use a Blender .glb (path under frontend/public/)
+    world/models.js       loads the Blender .glb files (robots, player, buildings): toon materials + ink outlines,
+                          _Eyes/_Light/_Window materials by name, robot status -> clip (<Model>_<Status>) cross-fades
+    data/models.js        ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS: which .glb replaces which code-made model
     world/player.js       the explorer character (leg/arm pivots for walk cycle)
     world/props.js        physics props: crate pyramids, beach balls, barrels, logs
     world/effects.js      paper plane (handoff), puff, tap ring, confetti, falling leaves
@@ -159,9 +165,13 @@ frontend/
     store/useHistory.js   run history: list, open (viewing) and delete past runs via runsApi
     ui/HistoryPanel.jsx   "My runs" window (opened from the account row); old reports open in ReportModal
 docs/EVENTS.md            the event contract for the backend
-blender/                  Blender 4.2+ scripts: 01_setup_scene (palette, guides), 02_analyst_robot (parts, 7-bone
-                          rig, 6 status actions), 03_export_glb (export + checks); README = rules for models
-frontend/public/models/   exported .glb files (robots/analyst.glb)
+blender/                  Blender 4.2+ model scripts (tested with 5.3). README = how to build + the rules
+  avlib.py                shared toolkit: smooth shapes (blob/lathe/tube/torus/slab/rbox), palette, rig, pose
+                          baking (rot/aim/roll per bone, t = 0..1 loop), .glb export with the game's settings
+  make_model.py           build one model inside Blender (set MODEL at the top, Run Script)
+  build_all.py            build + export every model: blender -b -P blender/build_all.py [-- names] [--save]
+  models/                 planner, researcher, analyst, writer (robots), player, buildings (all 4 in one script)
+frontend/public/models/   exported .glb files: robots/<agent>.glb, player.glb, buildings/<agent>.glb
 backend/
   app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
   app/config.py           settings from env / backend/.env; secret key auto-generated to .secret_key
@@ -249,11 +259,12 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
    Python for the Analyst.
 6. Done: limits per user and for the whole site (`app/limits.py`, numbers in `backend/.env`).
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
-8. Blender models (`.glb`): pipeline done and the Analyst replaced (a scripted blockout for Zunair to refine).
-   Still to do: Planner, Researcher, Writer robots, then the player (Idle/Walk/Run/Jump) and buildings.
+8. Done: Blender models for all 4 robots (6 status animations each), the player and the 4 buildings.
+   Possible later: player walk/run/jump clips (today the game swings the joints), Blender yard props,
+   Draco/meshopt compression (all models are ~3.4 MB, ~1.3 MB gzipped).
 9. A light/dark or day/night toggle.
-10. Hosting: `vercel.json` deploys frontend + backend as one Vercel project (README, "Deploy to Vercel"); Docker/Fly also
-   set up. Vercel needs PostgreSQL; PostgreSQL, the Docker image and the Vercel deploy itself are untested.
+10. Hosting: live on Vercel (frontend + backend as one project, `vercel.json`): https://agent-verse3d-d32f.vercel.app/
+   Fly.io files (`backend/fly.toml`, Dockerfile) are kept as a backup option but unused. Vercel needs PostgreSQL.
    New backend route prefixes must also be added to `rewrites` in `vercel.json`. Limits are per process, so only
    approximate on Vercel (moving them to the database would fix that).
 

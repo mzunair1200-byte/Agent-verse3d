@@ -11,6 +11,8 @@ backend/*.db
 __pycache__/
 .pytest_cache/
 
-# Blender backup files (the .blend itself is committed)
+# Blender: .blend files are rebuilt from the scripts (blender/build_all.py --save),
+# so only the scripts and the exported .glb files are committed.
+blender/blend/
 *.blend1
 *.blend2
