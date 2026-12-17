@@ -7,7 +7,7 @@
 // Trees and bushes also go into `sway`: systems.js makes them wobble when hit.
 import * as THREE from 'three';
 import { AGENTS } from '../data/agents.js';
-import { add, addOrganic, lumpy, merge, placed, M, rnd, canvasTex, gradient, FONT, INK } from './toolkit.js';
+import { add, addOrganic, lumpy, merge, placed, M, rnd, canvasTex, surface, FONT, INK } from './toolkit.js';
 import { ISLAND, PLAZA_R, SPOTS } from './layout.js';
 import { oak, pine, palm, bush, rock, stump, mushrooms, bench } from './nature.js';
 import { createWater } from './water.js';
@@ -80,7 +80,6 @@ export function buildIsland(root, colliders, lite) {
   stone.side = THREE.DoubleSide;
   const rim = [[1.98, 0.4], [1.98, 0.66], [2.03, 0.73], [2.32, 0.73], [2.38, 0.68], [2.5, 0.0]];
   add(f, new THREE.LatheGeometry(rim.map(([r, y]) => new THREE.Vector2(r, y)), 64), '#d9d2c3', { mat: stone });
-  add(f, new THREE.TorusGeometry(2.18, 0.035, 6, 64), INK, { rx: Math.PI / 2, y: 0.735, cast: false }); // ink line on the lip
   add(f, new THREE.CylinderGeometry(0.35, 0.5, 1.6, 16), '#d9d2c3', { y: 1.3 });
   add(f, new THREE.CylinderGeometry(1.0, 0.7, 0.25, 32), '#d9d2c3', { y: 2.1 });
   water.fountain(f); // water surface, falling curtain, rim jets, spray
@@ -122,7 +121,7 @@ export function buildIsland(root, colliders, lite) {
     });
     const wood = M('#e8d3ab');
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 0.06), [
-      wood, wood, wood, wood, new THREE.MeshToonMaterial({ map: tex, gradientMap: gradient }), wood,
+      wood, wood, wood, wood, surface({ map: tex }), wood,
     ]);
     board.position.set(Math.sin(ang) * 0.7, y, Math.cos(ang) * 0.7);
     board.rotation.y = ang - Math.PI / 2;

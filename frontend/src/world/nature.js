@@ -55,14 +55,14 @@ export function oak(root, x, z, s = 1) {
   addOrganic(g, trunk, pick(BARK), { hull: 0.035 });
 
   const cy = 2.9;
-  const blobs = [placed(lumpy(1.25, { amt: 0.12 }), {})];
+  const blobs = [placed(lumpy(1.25, { detail: 3, amt: 0.12 }), {})];
   const n = 4 + ((rnd() * 2) | 0);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rnd() * 0.6;
     const r = 0.75 + rnd() * 0.25;
-    blobs.push(placed(lumpy(r, { amt: 0.15 }), { x: Math.cos(a) * 0.95, y: -0.25 + rnd() * 0.5, z: Math.sin(a) * 0.95 }));
+    blobs.push(placed(lumpy(r, { detail: 3, amt: 0.15 }), { x: Math.cos(a) * 0.95, y: -0.25 + rnd() * 0.5, z: Math.sin(a) * 0.95 }));
   }
-  blobs.push(placed(lumpy(0.85, { amt: 0.14 }), { x: (rnd() - 0.5) * 0.4, y: 0.85, z: (rnd() - 0.5) * 0.4 }));
+  blobs.push(placed(lumpy(0.85, { detail: 3, amt: 0.14 }), { x: (rnd() - 0.5) * 0.4, y: 0.85, z: (rnd() - 0.5) * 0.4 }));
   const leaf = pick(LEAF);
   const crown = addOrganic(g, merge(blobs), leaf, { y: cy, hull: 0.055 });
   crown.position.x = Math.sin(lean) * -1.5; // crown follows the lean of the trunk
@@ -150,7 +150,7 @@ export function bush(root, x, z, s = 1) {
     const r = 0.45 + rnd() * 0.3;
     const bx = (rnd() - 0.5) * 0.9;
     const bz = (rnd() - 0.5) * 0.9;
-    blobs.push(placed(lumpy(r, { detail: 2, amt: 0.14, squash: [1, 0.82, 1] }), { x: bx, y: r * 0.6, z: bz }));
+    blobs.push(placed(lumpy(r, { detail: 3, amt: 0.14, squash: [1, 0.82, 1] }), { x: bx, y: r * 0.6, z: bz }));
     tops.push([bx, r * 0.6, bz, r]);
   }
   const leaf = pick(LEAF);

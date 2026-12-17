@@ -31,7 +31,7 @@ export function buildWorld({ lite }) {
   // Lights: a sky/ground fill + one sun that casts the shadows.
   // The island is too big for one sharp shadow map, so the sun (and its shadow
   // box) moves with the player; see stepCamera() in systems.js.
-  root.add(new THREE.HemisphereLight('#ffffff', '#8fc97a', 1.3));
+  root.add(new THREE.HemisphereLight('#eaf6ff', '#8fc97a', 0.75)); // soft sky/grass fill (the env map adds more)
   const sun = new THREE.DirectionalLight('#fff4e0', 2.6);
   sun.position.set(-8, 30, 20);
   sun.castShadow = true;
@@ -39,6 +39,7 @@ export function buildWorld({ lite }) {
   Object.assign(sun.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 90 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
+  sun.shadow.radius = 3; // soft shadow edges
   root.add(sun, sun.target);
 
   const island = buildIsland(root, colliders, lite);

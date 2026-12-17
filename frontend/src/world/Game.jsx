@@ -15,6 +15,7 @@ import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { buildWorld } from './buildWorld.js';
 import { loadRobotModels, loadPlayerModel, loadBuildingModels } from './models.js';
+import { skyEnvironment } from './environment.js';
 import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
 import { ISLAND } from './layout.js';
 import { useSettings } from '../store/useSettings.js';
@@ -28,13 +29,24 @@ export default function Game() {
   const camTarget = useRef(new THREE.Vector3());
   if (window.__av) window.__av.world = world; // ?debug handle for tests
 
-  // Mount the world + sky + fog.
+  // Mount the world + sky + fog, and set up the "soft toy" lighting:
+  //   - a sky environment map (environment.js): soft light from all around + reflections
+  //   - Neutral tone mapping: bright highlights roll off smoothly, colours stay rich
   useEffect(() => {
     scene.add(world.root);
     scene.background = world.sky;
     scene.fog = new THREE.Fog('#d9eefb', 75, 170);
-    return () => scene.remove(world.root);
-  }, [scene, world]);
+    const env = skyEnvironment(gl);
+    scene.environment = env;
+    scene.environmentIntensity = 0.55;
+    gl.toneMapping = THREE.NeutralToneMapping;
+    gl.toneMappingExposure = 1.0;
+    return () => {
+      scene.remove(world.root);
+      scene.environment = null;
+      env.dispose();
+    };
+  }, [scene, world, gl]);
 
   // Blender models (data/models.js) download in the background and replace the
   // code-made robots, player and buildings as they arrive. Robots arrive with a

@@ -36,7 +36,6 @@ export default function App() {
     <div className="app">
       <Canvas
         shadows="percentage"
-        flat
         dpr={Math.min(dpr, maxDpr)}
         camera={{ fov: 42, near: 0.5, far: 300, position: [12, 22, 30] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}

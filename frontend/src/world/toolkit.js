@@ -1,11 +1,24 @@
-// Small helpers every world builder uses: cartoon materials, outlined meshes,
-// a seeded random (so the island looks the same every visit), canvas textures.
+// Small helpers every world builder uses: materials, meshes, a seeded random
+// (so the island looks the same every visit), canvas textures.
+//
+// The look is "soft toy": smooth light, slightly glossy surfaces, soft shadows,
+// no ink outlines. Light comes from the sun, a sky/ground fill and a small sky
+// environment map (Game.jsx), which is what gives the soft, rounded shading.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const INK = '#2b2440'; // outline / UI ink colour
 
-// 3-step light ramp: this is what makes MeshToonMaterial look "cel shaded".
+// Ink outlines (the old cartoon look). Off in the soft-toy look; the code that
+// draws them stays, so the old look is one switch away.
+export const OUTLINES = false;
+
+/** The standard surface: a soft, slightly satin material. Pass any three.js material options. */
+export function surface(o = {}) {
+  return new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, ...o });
+}
+
+// 3-step light ramp for MeshToonMaterial (only used if the cartoon look comes back).
 export const gradient = (() => {
   const t = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter;
@@ -14,14 +27,13 @@ export const gradient = (() => {
 })();
 
 const cache = new Map();
-// Shared cartoon material per colour (pass `unique` when you will animate it).
+// Shared material per colour (pass `unique` when you will animate it).
 export function M(color, emissive, unique = false) {
   const make = () =>
-    new THREE.MeshToonMaterial({
+    surface({
       color,
-      gradientMap: gradient,
       emissive: emissive || '#000000',
-      emissiveIntensity: emissive ? 0.6 : 0,
+      emissiveIntensity: emissive ? 0.8 : 0,
     });
   if (unique) return make();
   const key = color + (emissive || '');
@@ -32,7 +44,8 @@ export function M(color, emissive, unique = false) {
 export const OUTLINE = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 
 /**
- * add(): make a mesh, place it, give it shadows and an optional cartoon outline.
+ * add(): make a mesh, place it, give it shadows and an optional cartoon outline
+ * (outlines only draw when OUTLINES is on).
  * The outline is the "inverted hull" trick: a slightly bigger copy that only
  * draws its back faces in dark ink, so it peeks out around the edges.
  */
@@ -43,7 +56,7 @@ export function add(parent, geo, color, o = {}) {
   if (o.s) Array.isArray(o.s) ? m.scale.set(...o.s) : m.scale.setScalar(o.s);
   m.castShadow = o.cast !== false;
   m.receiveShadow = true;
-  if (o.outline) {
+  if (o.outline && OUTLINES) {
     const hull = new THREE.Mesh(geo, OUTLINE);
     hull.scale.setScalar(1 + o.outline);
     m.add(hull);
@@ -122,6 +135,7 @@ export function placed(geo, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1
  * normal by `t` metres. Looks much better on lumpy or merged shapes.
  */
 export function addHull(mesh, t = 0.05) {
+  if (!OUTLINES) return null;
   const g = mesh.geometry.clone();
   const p = g.attributes.position;
   const n = g.attributes.normal;
