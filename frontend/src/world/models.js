@@ -16,6 +16,8 @@
 //       "..._Eyes"   robot eyes: blink, and turn red on errors
 //       "..._Light"  a robot's glowing light (bulb, badge, pom-pom): pulses while working
 //       "..._Window" building windows: glow (the Lab's go red on errors)
+//   - Shading: Blender bakes soft "ambient occlusion" (darker creases) into each
+//     model's vertex colours; it is multiplied into the colour here.
 //   - Outlines: a copy of each part, pushed outwards along its normals and drawn
 //     inside-out in ink. That hugs the shape better than scaling the part up.
 //   - Animations: one AnimationMixer per robot. Clip names end with the status
@@ -54,9 +56,28 @@ function load(path, what, onLoad) {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-// Turn a Blender (glTF) material into the game's toon material. Shared per source material.
-function toonFrom(src, cache) {
-  if (cache.has(src)) return cache.get(src);
+// Baked ambient occlusion (blender/avlib.bake_ao) arrives as vertex colours: 0 = fully
+// shaded crease, 1 = open. Lift it a bit so creases go soft-dark, not black.
+const AO_LIFT = 0.35;
+const lifted = new WeakSet();
+function prepareAO(geometry) {
+  const c = geometry.attributes.color;
+  if (!c) return false;
+  if (!lifted.has(c)) {
+    for (let i = 0; i < c.count; i++) {
+      const v = AO_LIFT + (1 - AO_LIFT) * c.getX(i);
+      c.setXYZ(i, v, v, v);
+    }
+    lifted.add(c);
+  }
+  return true;
+}
+
+// Turn a Blender (glTF) material into the game's toon material. Shared per source material
+// (one version with baked AO, one without).
+function toonFrom(src, cache, ao = false) {
+  const key = ao ? `${src.uuid}:ao` : src.uuid;
+  if (cache.has(key)) return cache.get(key);
   const lit = src.emissive && (src.emissive.r || src.emissive.g || src.emissive.b);
   const mat = new THREE.MeshToonMaterial({
     name: src.name,
@@ -69,8 +90,9 @@ function toonFrom(src, cache) {
     opacity: src.opacity,
     side: src.transparent ? THREE.DoubleSide : THREE.FrontSide,
     depthWrite: !src.transparent,
+    vertexColors: ao,
   });
-  cache.set(src, mat);
+  cache.set(key, mat);
   return mat;
 }
 
@@ -105,7 +127,7 @@ function dress(model, width, special) {
   model.traverse((o) => o.isMesh && meshes.push(o));
   for (const o of meshes) {
     const src = o.material;
-    const mat = special?.(src.name, o, src) ?? toonFrom(src, cache);
+    const mat = special?.(src.name, o, src) ?? toonFrom(src, cache, prepareAO(o.geometry));
     o.material = mat;
     o.castShadow = !mat.transparent;
     o.receiveShadow = true;
