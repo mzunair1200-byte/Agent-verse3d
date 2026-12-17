@@ -436,14 +436,26 @@ function posePrimitive(n, status, time, dt) {
 // Eyes turn red on errors, blink now and then; the light glows while the agent works.
 function colourAndBlink(n, status, time, changed) {
   if (changed) {
-    const col = status === 'error' ? RED : new THREE.Color(n.color);
+    const err = status === 'error';
+    const col = err ? RED : new THREE.Color(n.eyeBase ?? n.color); // Blender robots keep their own eye colour
     n.eyeMat.color.copy(col);
     n.eyeMat.emissive.copy(col);
-    n.ballMat.emissive.copy(col);
-    if (n.id !== 'analyst') n.ballMat.color.copy(col); // the analyst's bulb stays a bulb
+    if (n.lightBase) {
+      // Blender robot: its light keeps the colour it was modelled with, red on errors.
+      n.ballMat.color.copy(err ? RED : n.lightBase);
+      n.ballMat.emissive.copy(err ? RED : n.lightBase);
+    } else {
+      n.ballMat.emissive.copy(col);
+      if (n.id !== 'analyst') n.ballMat.color.copy(col); // the analyst's bulb stays a bulb
+    }
   }
   const blink = Math.sin(time * 0.9 + n.id.length) > 0.985 ? 0.1 : status === 'done' ? 0.35 : 1;
-  n.eyes.forEach((e) => (e.scale.y = blink));
+  n.eyes.forEach((e) => {
+    // Blender eyes squash along whichever axis points up (models.js works it out).
+    const axis = e.userData.blinkAxis;
+    if (axis) e.scale[axis] = e.userData.baseScale[axis] * blink;
+    else e.scale.y = blink;
+  });
   n.ballMat.emissiveIntensity =
     status === 'idle' || status === 'waiting' ? 0.15 : 0.6 + Math.sin(time * (status === 'error' ? 14 : 5)) * 0.4;
 }

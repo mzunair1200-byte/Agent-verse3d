@@ -1,22 +1,30 @@
-// Loads Blender robots (.glb) and puts them in place of the code-made ones.
+// Loads the Blender models (.glb) and puts them in place of the code-made shapes:
+// the four robots, the player and the four station buildings.
 //
-// Simple version: the island is built straight away with the code robots, so the
-// game never waits. Then each Blender model downloads in the background. When one
-// arrives we hide that agent's code robot, put the model in the same spot, and from
-// then on the agent's status ("thinking", "error"...) plays the matching Blender
-// animation instead of the code's poses.
+// Simple version: the island is built straight away with the code-made shapes, so
+// the game never waits. Then each Blender model downloads in the background. When
+// one arrives we hide the code-made version, put the model in the same spot, and
+// from then on everything that used to move the old shape moves the new one:
+//   - robots play their Blender animation for the agent's status ("thinking"...)
+//   - the player's arms, legs, body and head swing exactly like before
+//   - the Lab's windows still turn red when the Analyst hits an error
 //
 // The mechanics:
 //   - Materials: every Blender material becomes the same cartoon toon material the
-//     rest of the world uses, plus a dark outline. Two are special, found by name:
-//     "Eyes" (shares the robot's eye material, so it turns red on errors and blinks)
-//     and "Light" (shares the glowing bulb material).
+//     rest of the world uses, plus a dark ink outline. A few are special, found by
+//     the end of their name:
+//       "..._Eyes"   robot eyes: blink, and turn red on errors
+//       "..._Light"  a robot's glowing light (bulb, badge, pom-pom): pulses while working
+//       "..._Window" building windows: glow (the Lab's go red on errors)
+//   - Outlines: a copy of each part, pushed outwards along its normals and drawn
+//     inside-out in ink. That hugs the shape better than scaling the part up.
 //   - Animations: one AnimationMixer per robot. Clip names end with the status
 //     (Analyst_Thinking -> Thinking); switching status cross-fades between clips.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ROBOT_MODELS } from '../data/models.js';
-import { gradient, OUTLINE } from './toolkit.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS } from '../data/models.js';
+import { gradient, OUTLINE, M } from './toolkit.js';
 
 // Which clip each status plays. If a model has no clip for a status, the next name is tried.
 const CLIPS_FOR = {
@@ -28,25 +36,23 @@ const CLIPS_FOR = {
   error: ['Error', 'Thinking', 'Idle'],
 };
 const FADE = 0.35; // seconds of cross-fade between two animations
-const OUTLINE_WIDTH = 0.03; // metres, about the same as the code robots
 
-/** Start downloading every listed model. Calls onReady(station) after each swap. */
-export function loadRobotModels(stations, onReady) {
-  const loader = new GLTFLoader();
-  for (const [id, path] of Object.entries(ROBOT_MODELS)) {
-    const station = stations[id];
-    if (!station) continue;
-    loader.load(
-      `${import.meta.env.BASE_URL}${path}`,
-      (gltf) => {
-        attachModel(station.npc, gltf);
-        onReady?.(station);
-      },
-      undefined,
-      (err) => console.warn(`Could not load ${path}; keeping the built-in ${id} robot.`, err),
-    );
-  }
+// Outline thickness in metres. Small parts get half, tiny ones none.
+const INK_WIDTH = { robot: 0.018, player: 0.016, building: 0.03 };
+const TINY = 0.03; // parts smaller than this (radius, metres) get no outline at all
+
+const loader = new GLTFLoader();
+
+/** Download a model; on failure just warn (the code-made version stays). */
+function load(path, what, onLoad) {
+  loader.load(`${import.meta.env.BASE_URL}${path}`, onLoad, undefined, (err) =>
+    console.warn(`Could not load ${path}; keeping the built-in ${what}.`, err),
+  );
 }
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
 
 // Turn a Blender (glTF) material into the game's toon material. Shared per source material.
 function toonFrom(src, cache) {
@@ -68,40 +74,105 @@ function toonFrom(src, cache) {
   return mat;
 }
 
-function attachModel(n, gltf) {
-  const model = gltf.scene;
+// Outline hull: weld the part's corners (so hard edges don't split open), work out
+// smooth normals, push every corner out by `width`, draw it inside-out in ink.
+function addInk(mesh, width) {
+  const src = mesh.geometry;
+  if (!src.boundingSphere) src.computeBoundingSphere();
+  const r = src.boundingSphere.radius;
+  if (r < TINY) return;
+  const w = r < 0.1 ? width * 0.5 : width;
+  let g = new THREE.BufferGeometry();
+  g.setAttribute('position', src.attributes.position.clone());
+  if (src.index) g.setIndex(src.index.clone());
+  g = mergeVertices(g, 1e-4);
+  g.computeVertexNormals();
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    p.setXYZ(i, p.getX(i) + n.getX(i) * w, p.getY(i) + n.getY(i) * w, p.getZ(i) + n.getZ(i) * w);
+  }
+  const hull = new THREE.Mesh(g, OUTLINE);
+  hull.raycast = () => {}; // clicks go to the real part
+  mesh.add(hull);
+}
+
+/** Give every part of a model toon materials, shadows and outlines.
+ *  special(name, mesh, src) may return a material to use instead (eyes, windows...). */
+function dress(model, width, special) {
   const cache = new Map();
-  const eyes = [];
   const meshes = [];
-  model.traverse((o) => {
-    if (o.isMesh) meshes.push(o);
-  });
+  model.traverse((o) => o.isMesh && meshes.push(o));
   for (const o of meshes) {
     const src = o.material;
-    if (src.name === 'Eyes') {
-      o.material = n.eyeMat;
-      eyes.push(o);
-    } else if (src.name === 'Light') {
-      n.ballMat.color.copy(src.color);
-      o.material = n.ballMat;
-    } else {
-      o.material = toonFrom(src, cache);
-    }
-    o.castShadow = !o.material.transparent;
+    const mat = special?.(src.name, o, src) ?? toonFrom(src, cache);
+    o.material = mat;
+    o.castShadow = !mat.transparent;
     o.receiveShadow = true;
-    // Outline: a slightly bigger copy drawn inside-out in dark ink (same trick as the code robots).
-    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-    const r = o.geometry.boundingSphere.radius;
-    if (!o.material.transparent && r > 0.06 && src.name !== 'Eyes') {
-      const hull = new THREE.Mesh(o.geometry, OUTLINE);
-      hull.scale.setScalar(1 + Math.min(0.12, OUTLINE_WIDTH / r));
-      o.add(hull);
-    }
+    const glowing = /_(Eyes|Light|Window|Blush)$/.test(src.name);
+    if (!mat.transparent && !glowing) addInk(o, width);
   }
+}
+
+const is = (name, kind) => name === kind || name.endsWith(`_${kind}`);
+
+// ---------------------------------------------------------------------------
+// Robots
+// ---------------------------------------------------------------------------
+
+/** Start downloading every robot. Calls onReady(station) after each swap. */
+export function loadRobotModels(stations, onReady) {
+  for (const [id, path] of Object.entries(ROBOT_MODELS)) {
+    const station = stations[id];
+    if (!station) continue;
+    load(path, `${id} robot`, (gltf) => {
+      attachRobot(station.npc, gltf);
+      onReady?.(station);
+    });
+  }
+}
+
+function attachRobot(n, gltf) {
+  const model = gltf.scene;
+  const eyes = [];
+  let eyeMat = null;
+  let lightMat = null;
+  const glow = (c, k) => new THREE.MeshToonMaterial({ color: c, emissive: c, emissiveIntensity: k, gradientMap: gradient });
+  dress(model, INK_WIDTH.robot, (name, mesh, src) => {
+    if (is(name, 'Eyes')) {
+      eyes.push(mesh);
+      return (eyeMat ??= glow(src.color, 0.9)); // one material for every eye part
+    }
+    if (is(name, 'Light')) return (lightMat ??= glow(src.color, 0.6));
+    return null;
+  });
 
   // Hide the code-made robot (its parts stay for anything that still points at them).
   for (const child of n.root.children) child.visible = false;
   n.root.add(model);
+
+  // Blinking squashes the eyes along whichever of their own axes points up in the world.
+  model.updateMatrixWorld(true);
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const e of eyes) {
+    const basis = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    e.matrixWorld.extractBasis(...basis);
+    const lean = basis.map((v) => Math.abs(v.normalize().dot(up)));
+    e.userData.blinkAxis = ['x', 'y', 'z'][lean.indexOf(Math.max(...lean))];
+    e.userData.baseScale = e.scale.clone();
+  }
+
+  // From now on robots.js colours these instead of the code robot's materials,
+  // keeping the colours the model was designed with (red only on errors).
+  if (eyeMat) {
+    n.eyeMat = eyeMat;
+    n.eyeBase = eyeMat.color.clone();
+  }
+  if (lightMat) {
+    n.ballMat = lightMat;
+    n.lightBase = lightMat.color.clone();
+  }
+  n.eyes = eyes;
 
   const mixer = new THREE.AnimationMixer(model);
   const clips = {};
@@ -109,7 +180,6 @@ function attachModel(n, gltf) {
     const status = clip.name.split('_').pop(); // "Analyst_Thinking" -> "Thinking"
     clips[status] = mixer.clipAction(clip);
   }
-  n.eyes = eyes;
   n.model = { root: model, mixer, clips, playing: null };
 }
 
@@ -124,4 +194,64 @@ export function animateModel(n, status, dt) {
     m.playing = next;
   }
   m.mixer.update(dt);
+}
+
+// ---------------------------------------------------------------------------
+// Player
+// ---------------------------------------------------------------------------
+
+/** Swap the code-made explorer for the Blender one. The Blender file has an empty
+ *  for each joint, at the same spot as the code's pivot groups, so we simply move
+ *  each empty's parts into the matching group: the walk cycle keeps working. */
+export function loadPlayerModel(player, onReady) {
+  if (!PLAYER_MODEL) return;
+  load(PLAYER_MODEL, 'player', (gltf) => {
+    const model = gltf.scene;
+    const joints = {
+      Body: player.body,
+      Head: player.head,
+      Arm_L: player.arms[0],
+      Arm_R: player.arms[1],
+      Leg_L: player.legs[0],
+      Leg_R: player.legs[1],
+    };
+    const nodes = Object.keys(joints).map((name) => model.getObjectByName(name));
+    if (nodes.some((node) => !node)) {
+      console.warn('player.glb is missing a joint (Body, Head, Arm_L/R, Leg_L/R); keeping the built-in player.');
+      return;
+    }
+    dress(model, INK_WIDTH.player);
+    Object.values(joints).forEach((group, i) => {
+      // Hide the code-made parts that hang straight off this joint (not the child joints).
+      for (const c of group.children) if (c.isMesh) c.visible = false;
+      // Move the Blender parts over. Same pivot, so their local positions stay valid.
+      for (const c of [...nodes[i].children]) if (!nodes.includes(c)) group.add(c);
+    });
+    onReady?.();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Buildings
+// ---------------------------------------------------------------------------
+
+let warmWindows = null; // shared glow for every window that has no special job
+
+/** Swap each station's code-made house (station.shell) for its Blender building. */
+export function loadBuildingModels(stations, onReady) {
+  for (const [id, path] of Object.entries(BUILDING_MODELS)) {
+    const station = stations[id];
+    if (!station?.shell) continue;
+    load(path, `${id} building`, (gltf) => {
+      const model = gltf.scene;
+      dress(model, INK_WIDTH.building, (name) => {
+        if (!is(name, 'Window')) return null;
+        // The Lab's windows already have a material that turns red on errors: reuse it.
+        return station.fx.windowMat ?? (warmWindows ??= M('#fff3b0', '#ffd76a'));
+      });
+      station.shell.visible = false;
+      station.group.add(model);
+      onReady?.(station);
+    });
+  }
 }

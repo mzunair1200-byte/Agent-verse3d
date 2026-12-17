@@ -14,7 +14,7 @@ import { bus } from '../events/bus.js';
 import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { buildWorld } from './buildWorld.js';
-import { loadRobotModels } from './models.js';
+import { loadRobotModels, loadPlayerModel, loadBuildingModels } from './models.js';
 import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
 import { ISLAND } from './layout.js';
 import { useSettings } from '../store/useSettings.js';
@@ -36,9 +36,12 @@ export default function Game() {
     return () => scene.remove(world.root);
   }, [scene, world]);
 
-  // Blender robots (data/models.js) download in the background and replace the code-made
-  // ones as they arrive, with a little puff so the swap looks intended.
+  // Blender models (data/models.js) download in the background and replace the
+  // code-made robots, player and buildings as they arrive. Robots arrive with a
+  // little puff so the swap looks intended.
   useEffect(() => {
+    loadBuildingModels(world.stations);
+    loadPlayerModel(world.player);
     loadRobotModels(world.stations, (st) => world.fx.puff(st.npcPos.clone().setY(1.2), '#ffffff', 10, 0.6));
   }, [world]);
 
