@@ -8,7 +8,7 @@ Every 3D model in the game that isn't nature or a small prop comes from here:
 | Researcher robot | `models/researcher.py` | `robots/researcher.glb` | 10 bones (hover jet, dish, page flip), 6 animations |
 | Analyst robot | `models/analyst.py` | `robots/analyst.glb` | tank treads, chest gauge needle, 6 animations |
 | Writer robot | `models/writer.py` | `robots/writer.glb` | unicycle wheel, scarf, quill, 6 animations |
-| Player (explorer kid) | `models/player.py` | `player.glb` | 6 joints; the game swings them while walking |
+| Player (explorer kid) | `models/player.py` | `player.glb` | Rigged, 4 animations: Idle, Walk, Run, Jump (the game blends them from your speed) |
 | 4 station buildings | `models/buildings.py` | `buildings/<agent>.glb` | tower, library, lab, cottage |
 
 The models are **written as Python** (Blender's `bpy`), not clicked together. That means:
@@ -89,7 +89,7 @@ settings in `avlib.export_glb` (glTF Binary, +Y up, animation mode "Actions").
 | Materials ending in **`_Eyes`** | Blink and turn red on errors |
 | Materials ending in **`_Light`** | Glow and pulse while the agent works |
 | Materials ending in **`_Window`** (buildings) | Glow warm; the Lab's turn red on errors |
-| Player: empties named `Body`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R` at the same spots as `frontend/src/world/player.js` | The game swings those joints while you walk |
+| Player: actions named `Player_Idle`, `Player_Walk`, `Player_Run`, `Player_Jump`. Walk and Run are one full cycle (two steps) that loops cleanly and starts with the left foot planted | The game plays Walk/Run at the speed you move and blends between them, so both must start on the same foot |
 | Flat colours, no image textures. Set roughness/metalness in `L.mat` | The game turns characters' materials into glossy clear-coated plastic and buildings' into satin, keeping your colour, roughness and metalness |
 | Soft shading is baked: `avlib.bake_ao` (Cycles, a few seconds) stores ambient occlusion in a colour attribute `AO` before export. A model script can set `AO_DISTANCE` (metres, `0` = off; buildings use 0) | The game multiplies it in, so creases and contact spots get soft shadows |
 | Keep a robot under ~25k triangles and ~600 KB | Phones load the whole island |

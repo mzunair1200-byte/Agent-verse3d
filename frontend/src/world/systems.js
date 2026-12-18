@@ -13,6 +13,7 @@ import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { ISLAND, SPAWN } from './layout.js';
 import { animateRobot } from './robots.js';
+import { animatePlayer } from './models.js';
 
 const ISLAND_R = ISLAND.walk; // you can walk up to the beach, not into the sea
 const PLAYER_R = 0.45;
@@ -52,6 +53,24 @@ function resolve(p, r, colliders) {
     return true; // hit the edge
   }
   return false;
+}
+
+/** Swing the code-made player's legs and arms (used until a rigged player.glb loads). */
+function stepCodePlayer(p, b, moving, speed, running, airborne, time, dt) {
+  const stepsBefore = Math.floor(b.walk / Math.PI + 0.5); // a foot lands at every full leg swing
+  b.walk += dt * (moving ? speed * 1.6 : 0);
+  if (Math.floor(b.walk / Math.PI + 0.5) !== stepsBefore && !airborne) bus.emit('step', { running });
+  const swing = moving ? Math.sin(b.walk) * Math.min(0.9, 0.25 + speed * 0.07) : 0;
+  p.legs[0].rotation.x += (swing - p.legs[0].rotation.x) * 0.4;
+  p.legs[1].rotation.x += (-swing - p.legs[1].rotation.x) * 0.4;
+  p.arms[0].rotation.x += (-swing - p.arms[0].rotation.x) * 0.4;
+  p.arms[1].rotation.x += (swing - p.arms[1].rotation.x) * 0.4;
+  p.body.position.y = moving ? Math.abs(Math.cos(b.walk)) * 0.12 : Math.sin(time * 2) * 0.025;
+  p.body.rotation.x += ((moving ? (running ? 0.18 : 0.08) : 0) - p.body.rotation.x) * 0.2;
+  if (airborne) {
+    // arms up in the air while jumping
+    p.arms[0].rotation.x = p.arms[1].rotation.x = Math.PI * 0.85;
+  }
 }
 
 export function stepPlayer(w, dt, camera, camTarget, time) {
@@ -150,22 +169,16 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
     b.vy = Math.max(0, b.vy);
   }
 
-  // 5. Walk-cycle animation: legs and arms swing, body bobs.
+  // 5. Walk-cycle animation.
   const p = w.player;
   const moving = mag > 0.05;
-  const stepsBefore = Math.floor(b.walk / Math.PI + 0.5); // a foot lands at every full leg swing
-  b.walk += dt * (moving ? speed * 1.6 : 0);
-  if (Math.floor(b.walk / Math.PI + 0.5) !== stepsBefore && b.y <= ground + 0.02) bus.emit('step', { running });
-  const swing = moving ? Math.sin(b.walk) * Math.min(0.9, 0.25 + speed * 0.07) : 0;
-  p.legs[0].rotation.x += (swing - p.legs[0].rotation.x) * 0.4;
-  p.legs[1].rotation.x += (-swing - p.legs[1].rotation.x) * 0.4;
-  p.arms[0].rotation.x += (-swing - p.arms[0].rotation.x) * 0.4;
-  p.arms[1].rotation.x += (swing - p.arms[1].rotation.x) * 0.4;
-  p.body.position.y = moving ? Math.abs(Math.cos(b.walk)) * 0.12 : Math.sin(time * 2) * 0.025;
-  p.body.rotation.x += ((moving ? (running ? 0.18 : 0.08) : 0) - p.body.rotation.x) * 0.2;
-  if (b.y > ground + 0.02) {
-    // arms up in the air while jumping
-    p.arms[0].rotation.x = p.arms[1].rotation.x = Math.PI * 0.85;
+  const airborne = b.y > ground + 0.02;
+  if (p.anim) {
+    // Blender player: blend its Idle / Walk / Run / Jump clips from the real speed.
+    const real = teleported ? 0 : Math.hypot(b.vx, b.vz);
+    if (animatePlayer(p, real, SPEED, RUN_SPEED, airborne, dt)) bus.emit('step', { running: real > SPEED * 1.1 });
+  } else {
+    stepCodePlayer(p, b, moving, speed, running, airborne, time, dt);
   }
   p.root.position.set(b.x, b.y, b.z);
   p.root.rotation.y = b.ry;
