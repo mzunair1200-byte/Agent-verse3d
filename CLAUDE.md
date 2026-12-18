@@ -45,6 +45,10 @@ Physics: **Rapier** (`@dimforge/rapier3d-compat`, WebAssembly, lazy-loaded as it
 Props (crates, balls, barrels, logs) are real Rapier bodies; every static collider circle becomes a solid pillar.
 The player is NOT a Rapier body: player movement and static collisions are circle maths in `systems.js`, and
 the player shoves props with impulses (heavy props push back). You can jump onto crates/barrels/logs.
+The pond has no wall: you can wade in. `island.pond.depthAt(x, z)` gives the water depth (0 on land, up to
+0.9 in the middle); `groundUnder` starts from it, wading slows you (up to 45%), steps/landings in water
+call `splash()` (pond ripple ring via `island.pond.ripple` → water.js `uWake` uniforms + small droplets) and
+the 'step'/'land' events carry `water: true` for the splash sounds.
 Trees and bushes are not physics bodies: they wobble on a spring when bumped (`stepNature`) and drop leaves.
 Island size lives in `world/layout.js` (grass radius 34, walk radius 32.8, named prop/scenery SPOTS).
 The 4 robots, the player and the 4 station buildings are Blender models (`frontend/public/models/*.glb`),

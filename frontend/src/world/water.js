@@ -207,6 +207,7 @@ uniform float uMirror;
 uniform float uRadius;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
+uniform vec4 uWake[WAKES]; // rings the player makes: local x, local y, start time, strength
 varying vec4 vUv;
 varying vec3 vWorld;
 varying vec2 vLocal;
@@ -222,6 +223,15 @@ void main() {
     float id = floor(cycle);
     vec2 c = (vec2(wHash(vec2(id, fi)), wHash(vec2(fi, id + 7.0))) - 0.5) * uRadius * 1.3;
     N.xz += wRipple(vLocal, c, fract(cycle), 1.2, 0.35);
+  }
+  // rings spreading from the player's legs (wading, landing)
+  float foam = 0.0;
+  for (int i = 0; i < WAKES; i++) {
+    float age = (uTime - uWake[i].z) / 1.8;
+    if (age <= 0.0 || age >= 1.0) continue;
+    N.xz += wRipple(vLocal, uWake[i].xy, age, 1.5, 0.55 * uWake[i].w);
+    float front = length(vLocal - uWake[i].xy) - age * 1.5;
+    foam += exp(-front * front * 90.0) * (1.0 - age) * uWake[i].w;
   }
   N = normalize(N);
 
@@ -240,6 +250,7 @@ void main() {
   float F = mix(wFresnel(N, V), 1.0, 0.35); // a dark pond reflects a lot
   vec3 col = mix(body, refl, F);
   col = mix(col, uShallow * 1.3, smoothstep(0.93, 1.0, edge) * 0.5); // soft rim at the bank
+  col += vec3(0.85, 0.95, 1.0) * min(foam, 1.0) * 0.28; // a thin bright line on each ring
 
   gl_FragColor = vec4(col, 1.0);
   ${END}
@@ -260,6 +271,8 @@ void main() {
 }
 `;
 
+const WAKES = 8; // how many player rings can be on the pond at once
+
 function buildPond(radius, state) {
   const pond = new Reflector(new THREE.CircleGeometry(radius, 64), {
     textureWidth: 512,
@@ -278,10 +291,19 @@ function buildPond(radius, state) {
         uShallow: { value: linear('#3f9c86') },
       },
       vertexShader: POND_VERTEX,
-      fragmentShader: POND_FRAGMENT,
+      fragmentShader: POND_FRAGMENT.replace(/WAKES/g, String(WAKES)),
     },
   });
   Object.assign(pond.material.uniforms, shared); // share the clock instead of the cloned copies
+  // (set after construction: Reflector copies the uniforms it is given)
+  const wakes = Array.from({ length: WAKES }, () => new THREE.Vector4(0, 0, -100, 0));
+  pond.material.uniforms.uWake = { value: wakes };
+  let next = 0;
+  /** Start a ring at a point in the pond's own (geometry) coordinates. */
+  pond.userData.wake = (x, y, strength = 1) => {
+    wakes[next].set(x, y, shared.uTime.value, strength);
+    next = (next + 1) % WAKES; // the oldest ring makes room
+  };
   // The mirror costs a second render of the scene: skip it on Low quality, and
   // only redraw it every other frame (nobody can tell, it halves the cost).
   const render = pond.onBeforeRender;
