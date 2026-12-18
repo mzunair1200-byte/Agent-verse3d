@@ -53,8 +53,12 @@ made by Python scripts in `blender/` (see blender/README.md). Nature and yard pr
 **Blender only** for real models. Never suggest Unity or Unreal.
 How the models get in (`world/models.js`, list in `data/models.js`): the island first builds with the code-made
 robots/player/houses, then each .glb downloads and replaces its code version (so a missing file never breaks
-the game). Robots: one AnimationMixer, clip `<Model>_<Status>` per status. Player: the .glb's empties
-Body/Head/Arm_L/R/Leg_L/R hand their parts to the code's pivot groups, so the walk cycle still works.
+the game). Robots: one AnimationMixer, clip `<Model>_<Status>` per status. Player: rigged, clips
+`Player_Idle/Walk/Run/Jump`; the code player is hidden (`player.body.visible=false`) and `animatePlayer()`
+(models.js, called from `stepPlayer` step 5) blends the clips every frame from the measured speed: Walk/Run
+share one phase timed by distance (WALK_METRES 3, RUN_METRES 4 per cycle), Jump takes over in the air, and it
+returns true when a foot lands (the 'step' sound). An old static player.glb with joint empties still works
+(`attachJointPlayer`), and with no .glb the code walk cycle runs (`stepCodePlayer` in systems.js).
 Buildings: replace `station.shell` (the code house); yard fx props stay. Materials ending in `_Eyes`, `_Light`,
 `_Window` are special (blink/red on error, pulse, glow/red Lab windows).
 Art direction (chosen by Zunair): "soft toy" look. Smooth light, satin MeshStandardMaterial everywhere
@@ -267,7 +271,8 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
 6. Done: limits per user and for the whole site (`app/limits.py`, numbers in `backend/.env`).
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
 8. Done: Blender models for all 4 robots (6 status animations each), the player and the 4 buildings.
-   Possible later: player walk/run/jump clips (today the game swings the joints), Blender yard props,
+   The player is rigged with Idle/Walk/Run/Jump clips (blender/models/player.py).
+   Possible later: Blender yard props, a landing squash / turn lean for the player,
    Draco/meshopt compression (all models are ~3.4 MB, ~1.3 MB gzipped).
 9. A light/dark or day/night toggle.
 10. Hosting: live on Vercel (frontend + backend as one project, `vercel.json`): https://agent-verse3d-d32f.vercel.app/

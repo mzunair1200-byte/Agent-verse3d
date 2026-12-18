@@ -242,35 +242,125 @@ export function animateModel(n, status, dt) {
 // Player
 // ---------------------------------------------------------------------------
 
-/** Swap the code-made explorer for the Blender one. The Blender file has an empty
- *  for each joint, at the same spot as the code's pivot groups, so we simply move
- *  each empty's parts into the matching group: the walk cycle keeps working. */
+/** Swap the code-made explorer for the Blender one.
+ *
+ *  Two kinds of player.glb work:
+ *   - Rigged (has animations Idle / Walk / Run / Jump): the model replaces the code
+ *     player completely and animatePlayer() below blends its clips every frame.
+ *   - Old static file (an empty per joint: Body, Head, Arm_L/R, Leg_L/R): each empty's
+ *     parts move into the code's pivot groups, so the code walk cycle swings them. */
 export function loadPlayerModel(player, onReady) {
   if (!PLAYER_MODEL) return;
   load(PLAYER_MODEL, 'player', (gltf) => {
-    const model = gltf.scene;
-    const joints = {
-      Body: player.body,
-      Head: player.head,
-      Arm_L: player.arms[0],
-      Arm_R: player.arms[1],
-      Leg_L: player.legs[0],
-      Leg_R: player.legs[1],
-    };
-    const nodes = Object.keys(joints).map((name) => model.getObjectByName(name));
-    if (nodes.some((node) => !node)) {
-      console.warn('player.glb is missing a joint (Body, Head, Arm_L/R, Leg_L/R); keeping the built-in player.');
-      return;
-    }
-    dress(model, 'player');
-    Object.values(joints).forEach((group, i) => {
-      // Hide the code-made parts that hang straight off this joint (not the child joints).
-      for (const c of group.children) if (c.isMesh) c.visible = false;
-      // Move the Blender parts over. Same pivot, so their local positions stay valid.
-      for (const c of [...nodes[i].children]) if (!nodes.includes(c)) group.add(c);
-    });
+    if (gltf.animations.length) attachAnimatedPlayer(player, gltf);
+    else if (!attachJointPlayer(player, gltf)) return;
     onReady?.();
   });
+}
+
+const PLAYER_CLIPS = ['Idle', 'Walk', 'Run', 'Jump'];
+
+function attachAnimatedPlayer(player, gltf) {
+  const model = gltf.scene;
+  dress(model, 'player');
+  player.body.visible = false; // the code-made explorer (its groups stay, nothing breaks)
+  player.root.add(model); // root already moves, turns and is scaled 1.1
+
+  // Every clip plays all the time; animatePlayer() only changes how much each one counts.
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = {};
+  for (const clip of gltf.animations) {
+    const name = clip.name.split('_').pop(); // "Player_Walk" -> "Walk"
+    if (!PLAYER_CLIPS.includes(name)) continue;
+    const a = mixer.clipAction(clip);
+    a.setEffectiveWeight(name === 'Idle' ? 1 : 0).play();
+    actions[name] = a;
+  }
+  if (!actions.Idle) console.warn('player.glb has no "Idle" clip; the player may stand in a T-pose.');
+  player.anim = { mixer, actions, phase: 0, speed: 0, move: 0, run: 0, air: 0 };
+}
+
+function attachJointPlayer(player, gltf) {
+  const model = gltf.scene;
+  const joints = {
+    Body: player.body,
+    Head: player.head,
+    Arm_L: player.arms[0],
+    Arm_R: player.arms[1],
+    Leg_L: player.legs[0],
+    Leg_R: player.legs[1],
+  };
+  const nodes = Object.keys(joints).map((name) => model.getObjectByName(name));
+  if (nodes.some((node) => !node)) {
+    console.warn('player.glb has no animations and is missing a joint (Body, Head, Arm_L/R, Leg_L/R); keeping the built-in player.');
+    return false;
+  }
+  dress(model, 'player');
+  Object.values(joints).forEach((group, i) => {
+    // Hide the code-made parts that hang straight off this joint (not the child joints).
+    for (const c of group.children) if (c.isMesh) c.visible = false;
+    // Move the Blender parts over. Same pivot, so their local positions stay valid.
+    for (const c of [...nodes[i].children]) if (!nodes.includes(c)) group.add(c);
+  });
+  return true;
+}
+
+// How far the player travels during one full Walk / Run cycle (two steps), in metres.
+// The legs are timed from real distance, so a slow joystick push = slow steps.
+// (The game moves faster than a real person, so the feet slide a little: fine for a cartoon.)
+const WALK_METRES = 3.0;
+const RUN_METRES = 4.0;
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Blend the rigged player's clips for this frame.
+ *   speed     metres per second the player really moved (after collisions)
+ *   runSpeed  the speed that counts as a full run; walkSpeed where running starts
+ *   airborne  true while jumping or falling
+ * Returns true on the frame a foot touches the ground (for footstep sounds and dust).
+ */
+export function animatePlayer(player, speed, walkSpeed, runSpeed, airborne, dt) {
+  const a = player.anim;
+  const k = 1 - Math.exp(-dt * 10); // smoothing: about 0.1 s to settle
+
+  // 1. Smooth the inputs so a one-frame bump against a wall doesn't twitch the legs.
+  a.speed += (speed - a.speed) * k;
+  a.move += (smooth(0.3, 2.0, a.speed) - a.move) * k; // 0 standing ... 1 moving
+  a.run = smooth(walkSpeed * 0.9, runSpeed, a.speed); // 0 walking ... 1 running
+  a.air += ((airborne ? 1 : 0) - a.air) * (1 - Math.exp(-dt * (airborne ? 18 : 12)));
+
+  // 2. Walk and Run share one phase (0..1 = one full cycle), so their feet stay in step
+  //    while they blend. Both clips start with the left foot down.
+  const before = a.phase;
+  const metres = WALK_METRES + (RUN_METRES - WALK_METRES) * a.run;
+  if (!airborne) a.phase = (a.phase + (dt * a.speed) / metres) % 1;
+  for (const name of ['Walk', 'Run']) {
+    const act = a.actions[name];
+    if (!act) continue;
+    act.paused = true; // we set the time ourselves instead of letting it play
+    act.time = a.phase * act.getClip().duration;
+  }
+
+  // 3. Weights: standing, walking and running share the ground; Jump takes over in the air.
+  const ground = 1 - a.air;
+  const w = {
+    Idle: (1 - a.move) * ground,
+    Walk: a.move * (1 - a.run) * ground,
+    Run: a.move * a.run * ground,
+    Jump: a.air,
+  };
+  if (!a.actions.Run) w.Walk += w.Run; // older file without a run: walk faster instead
+  if (!a.actions.Jump) w.Idle += w.Jump;
+  for (const [name, act] of Object.entries(a.actions)) act.setEffectiveWeight(w[name] ?? 0);
+  a.mixer.update(dt);
+
+  // 4. A foot lands at the start and the middle of every cycle.
+  const crossed = (x) => before < x && a.phase >= x;
+  const wrapped = a.phase < before;
+  return !airborne && a.move > 0.5 && (wrapped || crossed(0.5));
 }
 
 // ---------------------------------------------------------------------------
