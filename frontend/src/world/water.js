@@ -556,6 +556,7 @@ export function createWater() {
   const sea = buildSea();
   return {
     sea,
+    shared, // sky / sun colours every water shader reads (daynight.js changes them)
     pond: (radius) => buildPond(radius, state),
     fountain: buildFountain,
     /** shoreRadius: where the beach meets the sea right now (it grows in the opening). */

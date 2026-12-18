@@ -40,7 +40,7 @@ for _side, _sx in (("L", -1), ("R", 1)):
     })
 
 FPS = 24
-FRAMES = {"Idle": 96, "Walk": 24, "Run": 16, "Jump": 24}
+FRAMES = {"Idle": 96, "Walk": 24, "Run": 16, "Jump": 24, "Stretch": 72}
 
 
 def materials():
@@ -290,7 +290,31 @@ def jump(t):
     return pose
 
 
-CLIPS = {"Idle": idle, "Walk": walk, "Run": run, "Jump": jump}
+def stretch(t):
+    """A big stretch, played now and then when you stand still for a while (3 s, once).
+
+    Arms sweep up through the sides, hands meet above the head, the back arches a
+    little and the head tips back to look at the sky; then everything settles back
+    into the idle pose. `up` is the envelope: 0 at both ends, 1 while stretched."""
+    up = L.ease(t / 0.28) * (1 - L.ease((t - 0.62) / 0.28))
+    shake = 0.03 * wave(t, 6) * up  # a little tremble at full stretch
+    pose = idle(t)
+    for side, sx in (("L", -1), ("R", 1)):
+        down = (sx * 0.12, -0.05, -1.0)
+        high = (sx * (0.16 + shake), 0.08, 1.0)
+        aim = [d + (h - d) * up for d, h in zip(down, high)]
+        aim[0] += sx * 0.9 * math.sin(math.pi * up)  # out to the side on the way up and down
+        pose[f"UpperArm_{side}"] = {"aim": tuple(aim)}
+        pose[f"Forearm_{side}"] = {"rot": (-14 - 10 * up, 0, 0)}
+    pose["Hips"] = {"loc": (0, 0, -0.012 + 0.03 * up)}  # up on the toes a bit
+    pose["Spine"] = {"rot": (-9 * up, 0, 0)}  # arch back
+    pose["Head"] = {"rot": (-24 * up, 0, 0)}  # look at the sky
+    pose.update(leg("L", 0, 4, -4 + 14 * up))
+    pose.update(leg("R", 0, 4, -4 + 14 * up))
+    return pose
+
+
+CLIPS = {"Idle": idle, "Walk": walk, "Run": run, "Jump": jump, "Stretch": stretch}
 
 
 def build(join=True):

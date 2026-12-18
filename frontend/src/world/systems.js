@@ -13,7 +13,7 @@ import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { ISLAND, SPAWN } from './layout.js';
 import { animateRobot } from './robots.js';
-import { animatePlayer } from './models.js';
+import { animatePlayer, bumpRobot } from './models.js';
 
 const ISLAND_R = ISLAND.walk; // you can walk up to the beach, not into the sea
 const PLAYER_R = 0.45;
@@ -53,6 +53,28 @@ function resolve(p, r, colliders) {
     return true; // hit the edge
   }
   return false;
+}
+
+/**
+ * Cartoon touches on the whole character (Blender or code-made):
+ *   squash  a spring on the height: landing pushes it down, it bounces back (a bit
+ *           wider while short, so the body keeps its volume)
+ *   lean    tilt into turns, like a bike: faster + sharper turn = more lean
+ */
+const BASE_SCALE = 1.1; // player.js scales the explorer up a little
+function squashAndLean(p, b, dt, teleported) {
+  const s = (p.squash ??= { x: 0, v: 0 });
+  s.v += (-220 * s.x - 14 * s.v) * dt;
+  s.x = THREE.MathUtils.clamp(s.x + s.v * dt, -0.3, 0.3);
+  p.root.scale.set(BASE_SCALE * (1 - s.x * 0.5), BASE_SCALE * (1 + s.x), BASE_SCALE * (1 - s.x * 0.5));
+
+  const turn = teleported ? 0 : Math.atan2(Math.sin(b.ry - (b.lastRy ?? b.ry)), Math.cos(b.ry - (b.lastRy ?? b.ry))) / dt;
+  b.lastRy = b.ry;
+  const speed = Math.hypot(b.vx, b.vz);
+  // turning left (ry going up) leans left, which is a negative roll for a model facing +z
+  const want = THREE.MathUtils.clamp(-turn * speed * 0.012, -0.28, 0.28);
+  b.lean = (b.lean ?? 0) + (want - (b.lean ?? 0)) * (1 - Math.exp(-dt * 8));
+  p.root.rotation.z = b.lean;
 }
 
 /** Water around the player's legs: a ripple ring on the pond and a few droplets. */
@@ -179,6 +201,7 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
     if (b.vy < -4) {
       // a real fall, not just standing (gravity pulls a little every frame)
       bus.emit('land', { water: depth > 0.05 });
+      w.player.squash.v -= Math.min(4, -b.vy * 0.35); // the harder the landing, the bigger the squash
       if (depth > 0.05) splash(w, b, 1.6);
     }
     b.y = ground;
@@ -200,6 +223,7 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   } else {
     stepCodePlayer(p, b, moving, speed, running, airborne, time, dt);
   }
+  squashAndLean(p, b, dt, teleported);
   // Standing still in the water: a slow ring now and then, as if you were shifting your feet.
   b.calm = depth > 0.05 && !moving && !airborne ? (b.calm || 0) + dt : 0;
   if (b.calm > 1.6) {
@@ -466,8 +490,13 @@ export function stepZones(w) {
 }
 
 // Robots and their stations react to each agent's status.
+const LOOK_R = 9; // robots watch you within this distance
+const GREET_STATUSES = ['idle', 'waiting', 'done']; // busy robots only glance at you
+
 export function animateStations(w, time, dt) {
-  const { agents } = useRun.getState();
+  const { agents, near, revealed } = useRun.getState();
+  const b = w.body;
+  const speed = Math.hypot(b.vx, b.vz);
   for (const id of AGENT_IDS) {
     const st = w.stations[id];
     const status = agents[id].status;
@@ -475,6 +504,23 @@ export function animateStations(w, time, dt) {
     st.status = status;
     const n = st.npc;
     const fx = st.fx;
+
+    // --- the robot notices you ---
+    const d = Math.hypot(b.x - st.npcPos.x, b.z - st.npcPos.z);
+    // watch the player's head (look a bit lower than the top of it)
+    n.lookAt = revealed && d < LOOK_R ? (n.lookTarget ??= new THREE.Vector3()).set(b.x, b.y + 2.2, b.z) : null;
+    // wave once when you walk into the yard
+    if (near === id && st.wasNear !== id && GREET_STATUSES.includes(status)) {
+      n.greetT = 2.1;
+      bus.emit('greet', id);
+    }
+    st.wasNear = near;
+    // bumping into it: it rocks and boops (at most every 0.7 s)
+    if (d < 0.55 + PLAYER_R + 0.12 && speed > 1.2 && time - (st.bumpAt ?? -9) > 0.7) {
+      st.bumpAt = time;
+      bumpRobot(n, b.x, b.z, Math.min(1, speed / 6));
+      bus.emit('bump', id);
+    }
 
     // --- the robot: each agent has its own body language (robots.js) ---
     animateRobot(n, status, time, dt, changed);

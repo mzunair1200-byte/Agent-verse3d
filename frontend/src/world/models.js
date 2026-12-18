@@ -222,20 +222,107 @@ function attachRobot(n, gltf) {
     const status = clip.name.split('_').pop(); // "Analyst_Thinking" -> "Thinking"
     clips[status] = mixer.clipAction(clip);
   }
-  n.model = { root: model, mixer, clips, playing: null };
+  // Which way the face points, in the head's own axes (measured once, in the rest pose):
+  // lookAround() needs it to turn the head toward the player whatever the bone's axes are.
+  const head = model.getObjectByName('Head');
+  let headFwd = null;
+  if (head) {
+    model.updateMatrixWorld(true);
+    const bodyFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(n.root.getWorldQuaternion(new THREE.Quaternion()));
+    headFwd = bodyFwd.applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+  }
+  n.model = {
+    root: model, mixer, clips, playing: null,
+    head, headFwd, lookW: 0, lookPoint: new THREE.Vector3(),
+    wob: { x: 0, z: 0, vx: 0, vz: 0 }, // bump wobble (a spring)
+  };
 }
 
-/** Called every frame for a robot with a Blender model: play the clip for `status`. */
+/**
+ * Called every frame for a robot with a Blender model: play the clip for `status`.
+ * On top of that (set by systems.js animateStations):
+ *   n.greetT  seconds left of a one-shot "Wave" (the player just walked into the yard)
+ *   n.lookAt  a world point to turn the head toward (the player's head), or null
+ */
 export function animateModel(n, status, dt) {
   const m = n.model;
-  const name = CLIPS_FOR[status]?.find((c) => m.clips[c]) ?? Object.keys(m.clips)[0];
+  const greeting = n.greetT > 0 && m.clips.Wave;
+  if (n.greetT > 0) n.greetT -= dt;
+  const name = greeting ? 'Wave' : CLIPS_FOR[status]?.find((c) => m.clips[c]) ?? Object.keys(m.clips)[0];
   const next = name && m.clips[name];
   if (next && next !== m.playing) {
-    next.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(m.playing ? FADE : 0).play();
+    next.reset().setLoop(greeting ? THREE.LoopOnce : THREE.LoopRepeat, Infinity).fadeIn(m.playing ? FADE : 0).play();
+    next.clampWhenFinished = greeting;
     m.playing?.fadeOut(FADE);
     m.playing = next;
   }
   m.mixer.update(dt);
+  lookAround(n, dt);
+  wobble(m, dt);
+}
+
+// Scratch objects (no garbage every frame).
+const _v = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+const _q = [0, 1, 2, 3].map(() => new THREE.Quaternion());
+const UP = new THREE.Vector3(0, 1, 0);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // angle into -PI..PI
+const yawOf = (v) => Math.atan2(v.x, v.z);
+const pitchOf = (v) => Math.atan2(v.y, Math.hypot(v.x, v.z));
+const LOOK_YAW = 1.2; // the head turns at most ~70 deg away from where the body faces
+const LOOK_PITCH = 0.45; // and tilts at most ~25 deg up or down
+
+/** Turn the head toward n.lookAt, on top of whatever the animation is doing.
+ *  Simple version: measure where the face points now, work out the turn that would
+ *  aim it at the player, and apply part of that turn (lookW fades it in and out). */
+function lookAround(n, dt) {
+  const m = n.model;
+  if (!m.head) return;
+  m.lookW += ((n.lookAt ? 1 : 0) - m.lookW) * (1 - Math.exp(-dt * 4));
+  if (n.lookAt) m.lookPoint.copy(n.lookAt); // keep the last point while fading out
+  if (m.lookW < 0.01) return;
+
+  const head = m.head;
+  head.updateWorldMatrix(true, false);
+  const pos = head.getWorldPosition(_v[0]);
+  const headQ = head.getWorldQuaternion(_q[0]);
+  const face = _v[1].copy(m.headFwd).applyQuaternion(headQ); // where the face points after the animation
+  const to = _v[2].copy(m.lookPoint).sub(pos);
+  const body = _v[3].set(0, 0, 1).applyQuaternion(n.root.getWorldQuaternion(_q[1]));
+
+  // Yaw: aim at the player, but never further round than LOOK_YAW from the body.
+  const rel = THREE.MathUtils.clamp(wrap(yawOf(to) - yawOf(body)), -LOOK_YAW, LOOK_YAW);
+  const dYaw = wrap(yawOf(body) + rel - yawOf(face)) * m.lookW;
+  // Pitch: tilt toward the player's height, within LOOK_PITCH.
+  const dPitch = (THREE.MathUtils.clamp(pitchOf(to), -LOOK_PITCH, LOOK_PITCH) - pitchOf(face)) * m.lookW;
+
+  // One world-space turn: yaw around "up", then pitch around the axis beside the face.
+  const qYaw = _q[2].setFromAxisAngle(UP, dYaw);
+  const turned = face.applyQuaternion(qYaw);
+  const side = _v[4].set(turned.z, 0, -turned.x).normalize();
+  const turn = _q[3].setFromAxisAngle(side, -dPitch).multiply(qYaw);
+  // new local rotation = parent⁻¹ · turn · (current world rotation)
+  const parentQ = head.parent.getWorldQuaternion(_q[1]);
+  head.quaternion.copy(parentQ.invert().multiply(turn).multiply(headQ));
+}
+
+/** A bumped robot rocks away from you and springs back upright. */
+function wobble(m, dt) {
+  const w = m.wob;
+  for (const [x, v] of [['x', 'vx'], ['z', 'vz']]) {
+    w[v] += (-70 * w[x] - 7 * w[v]) * dt; // spring + damping
+    w[x] += w[v] * dt;
+  }
+  m.root.rotation.x = w.x;
+  m.root.rotation.z = w.z;
+}
+
+/** Give robot n a shove from the world point (fromX, fromZ). strength 0..1. */
+export function bumpRobot(n, fromX, fromZ, strength) {
+  if (!n.model) return;
+  const local = n.root.worldToLocal(_v[0].set(fromX, 0, fromZ)).setY(0).normalize();
+  // tip the top away from the player
+  n.model.wob.vx -= local.z * 2.4 * strength;
+  n.model.wob.vz += local.x * 2.4 * strength;
 }
 
 // ---------------------------------------------------------------------------
@@ -258,7 +345,7 @@ export function loadPlayerModel(player, onReady) {
   });
 }
 
-const PLAYER_CLIPS = ['Idle', 'Walk', 'Run', 'Jump'];
+const PLAYER_CLIPS = ['Idle', 'Walk', 'Run', 'Jump', 'Stretch'];
 
 function attachAnimatedPlayer(player, gltf) {
   const model = gltf.scene;
@@ -276,8 +363,12 @@ function attachAnimatedPlayer(player, gltf) {
     a.setEffectiveWeight(name === 'Idle' ? 1 : 0).play();
     actions[name] = a;
   }
+  if (actions.Stretch) {
+    actions.Stretch.setLoop(THREE.LoopOnce, 1);
+    actions.Stretch.clampWhenFinished = true;
+  }
   if (!actions.Idle) console.warn('player.glb has no "Idle" clip; the player may stand in a T-pose.');
-  player.anim = { mixer, actions, phase: 0, speed: 0, move: 0, run: 0, air: 0 };
+  player.anim = { mixer, actions, phase: 0, speed: 0, move: 0, run: 0, air: 0, still: 0, nextFidget: 7, fidget: 0 };
 }
 
 function attachJointPlayer(player, gltf) {
@@ -344,10 +435,26 @@ export function animatePlayer(player, speed, walkSpeed, runSpeed, airborne, dt) 
     act.time = a.phase * act.getClip().duration;
   }
 
-  // 3. Weights: standing, walking and running share the ground; Jump takes over in the air.
+  // 3. Standing still for a while: stretch now and then (7-12 s apart). Any move stops it.
+  const stretch = a.actions.Stretch;
+  const resting = a.move < 0.05 && !airborne;
+  a.still = resting ? a.still + dt : 0;
+  if (stretch && a.still > a.nextFidget && a.fidget <= 0) {
+    stretch.reset().play();
+    a.fidget = stretch.getClip().duration;
+    a.still = 0;
+    a.nextFidget = 7 + Math.random() * 5;
+  }
+  if (!resting) a.fidget = 0;
+  if (a.fidget > 0) a.fidget -= dt;
+  // fade in fast, fade out over the last 0.4 s (or at once when you start moving)
+  const fidgetW = a.fidget > 0 ? Math.min(1, a.fidget / 0.4, (stretch.time + 0.05) / 0.3) : 0;
+
+  // 4. Weights: standing, walking and running share the ground; Jump takes over in the air.
   const ground = 1 - a.air;
   const w = {
-    Idle: (1 - a.move) * ground,
+    Stretch: fidgetW,
+    Idle: (1 - a.move) * ground * (1 - fidgetW),
     Walk: a.move * (1 - a.run) * ground,
     Run: a.move * a.run * ground,
     Jump: a.air,
@@ -357,7 +464,7 @@ export function animatePlayer(player, speed, walkSpeed, runSpeed, airborne, dt) 
   for (const [name, act] of Object.entries(a.actions)) act.setEffectiveWeight(w[name] ?? 0);
   a.mixer.update(dt);
 
-  // 4. A foot lands at the start and the middle of every cycle.
+  // 5. A foot lands at the start and the middle of every cycle.
   const crossed = (x) => before < x && a.phase >= x;
   const wrapped = a.phase < before;
   return !airborne && a.move > 0.5 && (wrapped || crossed(0.5));

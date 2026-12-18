@@ -8,6 +8,8 @@ export default function OptionsPanel() {
   const open = useSettings((s) => s.optionsOpen);
   const sound = useSettings((s) => s.sound);
   const quality = useSettings((s) => s.quality);
+  const night = useSettings((s) => s.night);
+  const setNight = useSettings((s) => s.setNight);
   const { setSound, setQuality, closeOptions } = useSettings.getState();
   if (!open) return null;
 
@@ -38,6 +40,13 @@ export default function OptionsPanel() {
               value={quality}
               options={[['high', 'High'], ['low', 'Low']]}
               onChange={setQuality}
+            />
+          </Row>
+          <Row label="Time of day" hint="Night: stars, glowing lamps, fireflies">
+            <Toggle
+              value={night}
+              options={[[false, 'Day'], [true, 'Night']]}
+              onChange={setNight}
             />
           </Row>
           <Row label="Stuck?" hint="Go back to the plaza">

@@ -50,5 +50,6 @@ export function buildPlayer(root) {
   root.add(blob);
 
   p.scale.setScalar(1.1);
-  return { root: p, body, legs, arms, head, blob };
+  // squash: landing spring used by systems.js squashAndLean (x = how much taller/shorter, v = its speed)
+  return { root: p, body, legs, arms, head, blob, squash: { x: 0, v: 0 } };
 }

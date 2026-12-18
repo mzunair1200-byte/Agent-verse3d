@@ -36,7 +36,7 @@ BONES = {
     "Quill": (QUILL.p(0, 0, 0), QUILL.p(0, 0, 0.15), "Arm_R"),
 }
 
-FRAMES = {"Idle": 96, "Waiting": 96, "Thinking": 96, "Tool": 48, "Done": 48, "Error": 48}
+FRAMES = {"Idle": 96, "Waiting": 96, "Thinking": 96, "Tool": 48, "Done": 48, "Error": 48, "Wave": 48}
 
 
 def materials():
@@ -255,7 +255,13 @@ def error(t):
     }
 
 
-CLIPS = {"Idle": idle, "Waiting": waiting, "Thinking": thinking, "Tool": tool, "Done": done, "Error": error}
+def wave_hello(t):
+    """Played once when the player walks into the yard: waves with the free (right) hand."""
+    return merge(idle(t), L.greet(t, "R"))
+
+
+CLIPS = {"Idle": idle, "Waiting": waiting, "Thinking": thinking, "Tool": tool, "Done": done, "Error": error,
+         "Wave": wave_hello}
 
 
 def build(join=True):

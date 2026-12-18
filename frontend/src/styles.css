@@ -542,6 +542,8 @@ kbd {
 
 /* ---------- options and help panel ---------- */
 .menu-btn { background: #fff; }
+.top-buttons { display: flex; gap: 6px; justify-content: flex-end; }
+.sky-btn { width: 34px; padding-left: 0; padding-right: 0; font-size: 16px; line-height: 1; }
 .options { width: min(460px, 100%); }
 .options-body { padding: 6px 18px 0; }
 .options-body h3 { margin: 16px 0 8px; font-size: 17px; }

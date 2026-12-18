@@ -1,7 +1,7 @@
 // Puts the whole world together once: sky, lights, island, stations, player,
 // physics props and the effects system. Returns plain references the game loop uses.
 import * as THREE from 'three';
-import { canvasTex, resetSeed } from './toolkit.js';
+import { resetSeed } from './toolkit.js';
 import { buildIsland } from './island.js';
 import { buildStations } from './stations.js';
 import { buildPlayer } from './player.js';
@@ -18,15 +18,7 @@ export function buildWorld({ lite }) {
   const root = new THREE.Group();
   const colliders = []; // static circles: { x, z, r }
 
-  // Sky: a soft vertical gradient painted on a canvas.
-  const sky = canvasTex(2, 256, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, '#7cc4f5');
-    g.addColorStop(0.6, '#bfe3fb');
-    g.addColorStop(1, '#e9f6ff');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 2, 256);
-  });
+  // The sky itself is painted by daynight.js (it changes between day and night).
 
   // Lights: a sky/ground fill + one sun that casts the shadows.
   // The island is too big for one sharp shadow map, so the sun (and its shadow
@@ -60,5 +52,5 @@ export function buildWorld({ lite }) {
 
   const reveal = createReveal({ root, island, stations, fx }); // last: it needs the finished world
 
-  return { root, sky, sun, colliders, island, stations, player, physics, props, fx, body, reveal };
+  return { root, sun, colliders, island, stations, player, physics, props, fx, body, reveal };
 }

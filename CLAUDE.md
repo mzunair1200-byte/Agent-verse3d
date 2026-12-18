@@ -57,8 +57,11 @@ made by Python scripts in `blender/` (see blender/README.md). Nature and yard pr
 **Blender only** for real models. Never suggest Unity or Unreal.
 How the models get in (`world/models.js`, list in `data/models.js`): the island first builds with the code-made
 robots/player/houses, then each .glb downloads and replaces its code version (so a missing file never breaks
-the game). Robots: one AnimationMixer, clip `<Model>_<Status>` per status. Player: rigged, clips
-`Player_Idle/Walk/Run/Jump`; the code player is hidden (`player.body.visible=false`) and `animatePlayer()`
+the game). Robots: one AnimationMixer, clip `<Model>_<Status>` per status, plus a one-shot `<Model>_Wave`
+(played when you walk into the yard and the robot is idle/waiting/done: `n.greetT`). On top of the clips,
+`lookAround()` turns the `Head` node toward the player within 9 m (`n.lookAt`, clamped ~70 deg / 25 deg) and
+`bumpRobot()` rocks a robot you run into (a spring on the model's x/z tilt; 'bump' sound). Player: rigged, clips
+`Player_Idle/Walk/Run/Jump/Stretch` (Stretch plays once after 7-12 s standing still); the code player is hidden (`player.body.visible=false`) and `animatePlayer()`
 (models.js, called from `stepPlayer` step 5) blends the clips every frame from the measured speed: Walk/Run
 share one phase timed by distance (WALK_METRES 3, RUN_METRES 4 per cycle), Jump takes over in the air, and it
 returns true when a foot lands (the 'step' sound). An old static player.glb with joint empties still works
@@ -148,6 +151,9 @@ frontend/
     input/input.js        shared input object, keyboard hook, IS_TOUCH
     world/toolkit.js      materials surface()/M(), add() (outline only if OUTLINES), lumpy blobs, seeded rnd, canvasTex, toWorld
     world/environment.js  sky environment map (soft light + reflections for every material)
+    world/daynight.js     day/night: paints the sky, mixes fog/lights/water colours by t (0 day..1 night),
+                          stars, moon, fireflies, warm light pools under lamps, lamp/window glow.
+                          Toggle: useSettings.night (saved), key N, the sun/moon button, Options panel
     world/layout.js       island size constants + SPOTS (reserved places for props, pond, dock, picnic)
     world/island.js       sea, beach, plaza, fountain, paths, lamps, benches, signpost, pond, scattered nature, grass/flowers, clouds, dock
     world/nature.js       builders: oak, pine, palm, bush, rock, stump, mushrooms, bench
@@ -280,9 +286,10 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
 8. Done: Blender models for all 4 robots (6 status animations each), the player and the 4 buildings.
    The player is rigged with Idle/Walk/Run/Jump clips (blender/models/player.py).
-   Possible later: Blender yard props, a landing squash / turn lean for the player,
+   Possible later: Blender yard props,
    Draco/meshopt compression (all models are ~3.4 MB, ~1.3 MB gzipped).
-9. A light/dark or day/night toggle.
+9. Done: day/night toggle (world/daynight.js). Also done: robots wave/look at you/wobble when bumped,
+   player landing squash + lean into turns (`squashAndLean` in systems.js) + idle stretch.
 10. Hosting: live on Vercel (frontend + backend as one project, `vercel.json`): https://agent-verse3d-d32f.vercel.app/
    Fly.io files (`backend/fly.toml`, Dockerfile) are kept as a backup option but unused. Vercel needs PostgreSQL.
    New backend route prefixes must also be added to `rewrites` in `vercel.json`. Limits are per process, so only

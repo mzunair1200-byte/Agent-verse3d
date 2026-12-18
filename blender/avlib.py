@@ -726,6 +726,21 @@ def ease(x):
     return x * x * (3 - 2 * x)
 
 
+def greet(t, side="R"):
+    """A friendly wave with one arm, for a one-shot "Wave" clip (t 0..1).
+
+    The arm swings up in the first 15% of the clip, waves 3 times, and comes back
+    down in the last 15%. Returns only that arm, so merge it over the robot's idle
+    pose: the rest of the body keeps breathing / hovering as usual."""
+    sx = 1 if side == "R" else -1
+    up = ease(t / 0.15) * (1 - ease((t - 0.85) / 0.15))  # 0 -> 1 -> 0
+    w = math.sin(TAU * 3 * t)  # side to side
+    down = (sx * 0.12, -0.05, -1.0)
+    high = (sx * (0.5 + 0.2 * w), -0.35, 0.8)  # hand up beside the head, a bit forward
+    aim = tuple(d + (h - d) * up for d, h in zip(down, high))
+    return {f"Arm_{side}": {"aim": aim}}
+
+
 def _bone_basis(rig, bone, loc, rot, scale, aim=None, roll=0.0):
     """Armature-space offset + rotation (degrees, at the bone head) -> bone-local values.
     aim: a direction (armature axes) the bone should point along, e.g. an arm pointing

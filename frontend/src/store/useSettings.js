@@ -1,4 +1,4 @@
-// Player options (sound, quality) plus whether the Options panel is open.
+// Player options (sound, quality, day/night) plus whether the Options panel is open.
 //
 // Simple version: a tiny zustand store, separate from the run store because
 // these choices belong to the player, not to a run. Sound and quality are
@@ -24,6 +24,8 @@ export const useSettings = create((set, get) => ({
   // 'high' or 'low'. Low turns off sun shadows, falling leaves and some confetti,
   // and keeps the render resolution lower. Phones start on low.
   quality: saved.quality ?? (IS_TOUCH ? 'low' : 'high'),
+  // Night mode: moonlight, stars, glowing lamps and fireflies (world/daynight.js).
+  night: saved.night ?? false,
   optionsOpen: false,
 
   setSound: (sound) => {
@@ -34,14 +36,19 @@ export const useSettings = create((set, get) => ({
     set({ quality });
     persist(get());
   },
+  setNight: (night) => {
+    set({ night });
+    persist(get());
+  },
+  toggleNight: () => get().setNight(!get().night),
   openOptions: () => set({ optionsOpen: true }),
   closeOptions: () => set({ optionsOpen: false }),
   toggleOptions: () => set((s) => ({ optionsOpen: !s.optionsOpen })),
 }));
 
-function persist({ sound, quality }) {
+function persist({ sound, quality, night }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ sound, quality }));
+    localStorage.setItem(KEY, JSON.stringify({ sound, quality, night }));
   } catch {
     /* private mode or storage full: the setting just isn't remembered */
   }
