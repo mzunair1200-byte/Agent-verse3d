@@ -11,13 +11,14 @@ export default function Controls() {
           <li>Tap the <b>jump</b> button to jump</li>
           <li>Walk up to an agent, then tap <b>Talk</b></li>
           <li>Tap an agent in the bottom bar to <b>fast travel</b></li>
-          <li>Pinch to zoom · <b>Menu</b> for options</li>
+          <li><b>Drag</b> to turn the camera · pinch to zoom · <b>Menu</b> for options</li>
         </>
       ) : (
         <>
           <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</li>
           <li>Walk up to an agent · <kbd>E</kbd> talk · <kbd>Esc</kbd> leave</li>
-          <li><kbd>1</kbd>–<kbd>4</kbd> fast travel · click ground to walk · wheel to zoom</li>
+          <li><b>Drag</b> to turn the camera · wheel to zoom · <kbd>C</kbd> reset view</li>
+          <li><kbd>1</kbd>–<kbd>4</kbd> fast travel · click ground to walk</li>
           <li><kbd>R</kbd> new task (when idle) · <kbd>H</kbd> options and help</li>
         </>
       )}

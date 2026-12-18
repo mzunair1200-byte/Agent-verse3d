@@ -106,7 +106,8 @@ export default function Game() {
     return () => offs.forEach((off) => off());
   }, [world]);
 
-  // Pointer: tap/click the ground to walk there; wheel or pinch to zoom.
+  // Pointer: tap/click the ground to walk there; drag to orbit the camera; wheel or pinch to zoom.
+  // A press that moves less than 12 px is a tap, anything more is a drag.
   useEffect(() => {
     const el = gl.domElement;
     const ray = new THREE.Raycaster();
@@ -114,9 +115,11 @@ export default function Game() {
     const pointers = new Map();
     let down = null;
     let pinch = null;
+    const DRAG = 12; // px before a press counts as a drag
     const onDown = (e) => {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      el.setPointerCapture?.(e.pointerId); // keep the drag even if the pointer slides over the HUD
+      if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), drag: false };
       if (pointers.size === 2) {
         const [p, q] = [...pointers.values()];
         pinch = { d: Math.hypot(p.x - q.x, p.y - q.y), z: input.zoom };
@@ -126,6 +129,17 @@ export default function Game() {
     const onMove = (e) => {
       if (!pointers.has(e.pointerId)) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      // One pointer dragging: orbit. A full screen-height drag turns ~1 full circle sideways.
+      if (down && pointers.size === 1 && useRun.getState().started) {
+        if (!down.drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG) down.drag = input.cam.dragging = true;
+        if (down.drag) {
+          const turn = (Math.PI * 2) / el.clientHeight;
+          input.cam.yaw -= (e.clientX - down.lx) * turn;
+          input.cam.pitch += (e.clientY - down.ly) * turn * 0.6;
+        }
+        down.lx = e.clientX;
+        down.ly = e.clientY;
+      }
       if (pinch && pointers.size === 2) {
         const [p, q] = [...pointers.values()];
         const d = Math.hypot(p.x - q.x, p.y - q.y);
@@ -135,7 +149,11 @@ export default function Game() {
     const onUp = (e) => {
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinch = null;
-      if (!down || !useRun.getState().started) return;
+      if (!pointers.size) input.cam.dragging = false;
+      if (!down || down.drag || !useRun.getState().started) {
+        down = null;
+        return;
+      }
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       if (moved < 12 && performance.now() - down.t < 400) {
         const r = el.getBoundingClientRect();
@@ -149,6 +167,7 @@ export default function Game() {
       }
       down = null;
     };
+    const noMenu = (e) => e.preventDefault(); // right-drag orbits too, without the browser menu
     const onWheel = (e) => {
       e.preventDefault();
       input.zoom = THREE.MathUtils.clamp(input.zoom * (1 + Math.sign(e.deltaY) * 0.08), 0.6, 1.5);
@@ -158,7 +177,9 @@ export default function Game() {
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
     el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('contextmenu', noMenu);
     return () => {
+      el.removeEventListener('contextmenu', noMenu);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);

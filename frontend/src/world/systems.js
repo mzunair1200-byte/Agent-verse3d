@@ -531,13 +531,21 @@ export function animateStations(w, time, dt) {
   });
 }
 
-// Follow camera. Normal: fixed angle behind-right of the player.
-// In an agent's yard: swings round to look at the robot from the plaza side,
-// so the building is behind the robot instead of between you and it.
+// Follow camera. Normal: behind-right of the player. In an agent's yard: swings round
+// to look at the robot from the plaza side, so the building is behind the robot.
+// On top of that the player can orbit it (drag to rotate, wheel/pinch to zoom):
+// input.cam.yaw / input.cam.pitch are added to whichever base angle is in use.
+//
+// The camera is kept as angles + distance (not a position), and the angles are
+// smoothed. That way a big turn swings round the player instead of cutting through.
 const OFF = new THREE.Vector3(0.32, 0.62, 0.72).normalize();
+const PITCH_MIN = 0.28; // ~16 deg above the ground: lower and buildings fill the screen
+const PITCH_MAX = 1.35; // ~77 deg: almost straight down
+const cam = { yaw: 0, pitch: 0, dist: 0 }; // smoothed values
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 let camInit = false;
+let lastNear = null;
 
 export function stepCamera(w, camera, dt, portrait) {
   const s = useRun.getState();
@@ -561,9 +569,21 @@ export function stepCamera(w, camera, dt, portrait) {
     occludeTo = st.npcPos;
   }
 
-  const wantPos = look.clone().addScaledVector(off, dist);
+  // Walking into a yard re-frames the robot, so the player's own rotation starts again from 0.
+  if (s.near && s.near !== lastNear) input.cam.yaw = input.cam.pitch = 0;
+  lastNear = s.near;
+
+  // Base angles of `off`, plus the player's orbit (ignored while a dialog frames the robot).
+  const user = s.dialog ? { yaw: 0, pitch: 0 } : input.cam;
+  const baseYaw = Math.atan2(off.x, off.z);
+  const basePitch = Math.asin(off.y);
+  // Keep the stored pitch inside the limits, so dragging past the end doesn't "store up" turn.
+  input.cam.pitch = THREE.MathUtils.clamp(input.cam.pitch, PITCH_MIN - basePitch, PITCH_MAX - basePitch);
+  const wantYaw = baseYaw + user.yaw;
+  const wantPitch = THREE.MathUtils.clamp(basePitch + user.pitch, PITCH_MIN, PITCH_MAX);
+
   if (!camInit) {
-    camPos.copy(wantPos);
+    Object.assign(cam, { yaw: wantYaw, pitch: wantPitch, dist });
     camLook.copy(look);
     camInit = true;
   }
@@ -575,8 +595,15 @@ export function stepCamera(w, camera, dt, portrait) {
   w.sun.target.position.set(sx, 0, sz);
 
   const k = 1 - Math.exp(-dt * 4); // frame-rate independent smoothing
-  camPos.lerp(wantPos, k);
+  const kTurn = input.cam.dragging ? 1 - Math.exp(-dt * 14) : k; // follow the finger closely
+  const dYaw = Math.atan2(Math.sin(wantYaw - cam.yaw), Math.cos(wantYaw - cam.yaw)); // shortest way round
+  cam.yaw += dYaw * kTurn;
+  cam.pitch += (wantPitch - cam.pitch) * kTurn;
+  cam.dist += (dist - cam.dist) * k;
   camLook.lerp(look, k);
+  const cp = Math.cos(cam.pitch);
+  camPos.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp).multiplyScalar(cam.dist).add(camLook);
+  live.camYaw = cam.yaw;
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 
