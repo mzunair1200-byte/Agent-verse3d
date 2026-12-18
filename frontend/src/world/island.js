@@ -41,6 +41,7 @@ export function buildIsland(root, colliders, lite) {
     patch.userData.pad = size;
   }
 
+  const lamps = []; // lamp post positions
   // --- stepping-stone paths + lamp posts to each station ----------------
   const agents = Object.values(AGENTS);
   for (const a of agents) {
@@ -64,6 +65,7 @@ export function buildIsland(root, colliders, lite) {
         add(g, new THREE.CylinderGeometry(0.08, 0.1, 2.4, 8), '#3f3a52', { y: 1.2 });
         add(g, new THREE.CylinderGeometry(0.16, 0.18, 0.2, 8), '#3f3a52', { y: 0.1 });
         add(g, new THREE.SphereGeometry(0.26, 12, 10), '#fff3b0', { y: 2.5, emissive: '#ffd76a' });
+        lamps.push(g.position); // daynight.js puts a warm light pool under each one
         add(g, new THREE.ConeGeometry(0.34, 0.3, 6), '#3f3a52', { y: 2.78 });
         root.add(g);
         occluders.push(g);
@@ -340,6 +342,7 @@ export function buildIsland(root, colliders, lite) {
 
   // --- clouds + a little dock with a boat ---------------------------------
   const clouds = [];
+  const cloudMat = M('#ffffff', null, true); // their own material: they turn grey-blue at night
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2 + rnd() * 0.5;
     const r = 34 + rnd() * 30;
@@ -351,7 +354,7 @@ export function buildIsland(root, colliders, lite) {
     root.add(c);
     const puffs = [];
     for (let k = 0; k < 5; k++) puffs.push(placed(lumpy(0.9 + rnd() * 0.6, { detail: 2, amt: 0.1 }), { x: (k - 2) * 1.0, y: rnd() * 0.5 - Math.abs(k - 2) * 0.25, z: (rnd() - 0.5) * 0.8 }));
-    add(c, merge(puffs), '#ffffff', { cast: false });
+    add(c, merge(puffs), '#ffffff', { cast: false, mat: cloudMat });
     clouds.push(c);
   }
   const dock = new THREE.Group();
@@ -364,5 +367,5 @@ export function buildIsland(root, colliders, lite) {
   add(dock, new THREE.BoxGeometry(1.4, 0.6, 3.0), '#e85d5d', { x: 2.2, y: -0.9, z: 4.8, outline: 0.04 });
   add(dock, new THREE.BoxGeometry(1.1, 0.12, 2.6), '#f7e7c6', { x: 2.2, y: -0.55, z: 4.8 });
 
-  return { crystal, props: occluders, clouds, sway, ground, water, sand, pond: pondInfo };
+  return { crystal, props: occluders, clouds, sway, ground, water, sand, pond: pondInfo, lamps, cloudMat };
 }

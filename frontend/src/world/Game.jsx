@@ -16,6 +16,7 @@ import { useRun } from '../store/useRun.js';
 import { buildWorld } from './buildWorld.js';
 import { loadRobotModels, loadPlayerModel, loadBuildingModels } from './models.js';
 import { skyEnvironment } from './environment.js';
+import { createDayNight } from './daynight.js';
 import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
 import { ISLAND } from './layout.js';
 import { useSettings } from '../store/useSettings.js';
@@ -27,6 +28,7 @@ export default function Game() {
   const world = useMemo(() => buildWorld({ lite: IS_TOUCH }), []);
   const clock = useRef(0);
   const camTarget = useRef(new THREE.Vector3());
+  const dayNight = useRef(null);
   if (window.__av) window.__av.world = world; // ?debug handle for tests
 
   // Mount the world + sky + fog, and set up the "soft toy" lighting:
@@ -34,14 +36,18 @@ export default function Game() {
   //   - Neutral tone mapping: bright highlights roll off smoothly, colours stay rich
   useEffect(() => {
     scene.add(world.root);
-    scene.background = world.sky;
     scene.fog = new THREE.Fog('#d9eefb', 75, 170);
     const env = skyEnvironment(gl);
     scene.environment = env;
     scene.environmentIntensity = 0.55;
     gl.toneMapping = THREE.NeutralToneMapping;
     gl.toneMappingExposure = 1.0;
+    // Day or night (daynight.js): paints the sky and sets fog/lights/glow for the chosen time.
+    dayNight.current = createDayNight({ scene, world, gl });
+    if (window.__av) window.__av.dayNight = dayNight.current;
     return () => {
+      dayNight.current.dispose();
+      dayNight.current = null;
       scene.remove(world.root);
       scene.environment = null;
       env.dispose();
@@ -201,6 +207,7 @@ export default function Game() {
     animateStations(world, t, dt);
     world.fx.update(dt);
     camTarget.current.copy(stepCamera(world, camera, dt, portrait));
+    dayNight.current?.update(dt, t, camera);
   });
 
   // Labels wait until the opening is over: before that, the buildings are not there yet.

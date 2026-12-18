@@ -109,11 +109,22 @@ function AccountRow() {
 }
 
 function TopRight() {
+  const night = useSettings((s) => s.night);
   return (
     <div className="top-right">
-      <button className="btn small menu-btn" onClick={useSettings.getState().openOptions}>
-        Menu
-      </button>
+      <div className="top-buttons">
+        <button
+          className="btn small menu-btn sky-btn"
+          onClick={useSettings.getState().toggleNight}
+          aria-label={night ? 'Switch to day' : 'Switch to night'}
+          title={night ? 'Day (N)' : 'Night (N)'}
+        >
+          {night ? '☀' : '☾'}
+        </button>
+        <button className="btn small menu-btn" onClick={useSettings.getState().openOptions}>
+          Menu
+        </button>
+      </div>
       <Minimap />
     </div>
   );

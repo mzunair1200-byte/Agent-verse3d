@@ -4,11 +4,11 @@ Every 3D model in the game that isn't nature or a small prop comes from here:
 
 | Model | Script | Exported to (`frontend/public/models/`) | In the game |
 |---|---|---|---|
-| Planner robot | `models/planner.py` | `robots/planner.glb` | 8 bones, 6 status animations |
-| Researcher robot | `models/researcher.py` | `robots/researcher.glb` | 10 bones (hover jet, dish, page flip), 6 animations |
-| Analyst robot | `models/analyst.py` | `robots/analyst.glb` | tank treads, chest gauge needle, 6 animations |
-| Writer robot | `models/writer.py` | `robots/writer.glb` | unicycle wheel, scarf, quill, 6 animations |
-| Player (explorer kid) | `models/player.py` | `player.glb` | Rigged, 4 animations: Idle, Walk, Run, Jump (the game blends them from your speed) |
+| Planner robot | `models/planner.py` | `robots/planner.glb` | 8 bones, 7 animations (6 statuses + a one-shot Wave) |
+| Researcher robot | `models/researcher.py` | `robots/researcher.glb` | 10 bones (hover jet, dish, page flip), 7 animations (6 statuses + a one-shot Wave) |
+| Analyst robot | `models/analyst.py` | `robots/analyst.glb` | tank treads, chest gauge needle, 7 animations (6 statuses + a one-shot Wave) |
+| Writer robot | `models/writer.py` | `robots/writer.glb` | unicycle wheel, scarf, quill, 7 animations (6 statuses + a one-shot Wave) |
+| Player (explorer kid) | `models/player.py` | `player.glb` | Rigged, 5 animations: Idle, Walk, Run, Jump (the game blends them from your speed) and Stretch (now and then while standing still) |
 | 4 station buildings | `models/buildings.py` | `buildings/<agent>.glb` | tower, library, lab, cottage |
 
 The models are **written as Python** (Blender's `bpy`), not clicked together. That means:

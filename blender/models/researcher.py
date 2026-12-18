@@ -36,7 +36,7 @@ BONES = {
     "Page": (BOOK.p(0, -0.13, 0.016), BOOK.p(0, 0.13, 0.016), "Book"),
 }
 
-FRAMES = {"Idle": 96, "Waiting": 96, "Thinking": 96, "Tool": 48, "Done": 48, "Error": 48}
+FRAMES = {"Idle": 96, "Waiting": 96, "Thinking": 96, "Tool": 48, "Done": 48, "Error": 48, "Wave": 48}
 
 
 def materials():
@@ -247,7 +247,13 @@ def error(t):
     }
 
 
-CLIPS = {"Idle": idle, "Waiting": waiting, "Thinking": thinking, "Tool": tool, "Done": done, "Error": error}
+def wave_hello(t):
+    """Played once when the player walks into the yard: waves with the free (left) hand."""
+    return merge(idle(t), L.greet(t, "L"))
+
+
+CLIPS = {"Idle": idle, "Waiting": waiting, "Thinking": thinking, "Tool": tool, "Done": done, "Error": error,
+         "Wave": wave_hello}
 
 
 def build(join=True):

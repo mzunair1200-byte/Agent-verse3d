@@ -39,6 +39,7 @@ export function useKeyboard() {
       }
       const opts = useSettings.getState();
       if (k === 'h') return opts.toggleOptions();
+      if (k === 'n') return opts.toggleNight(); // day / night
       if (k === 'c') {
         input.cam.yaw = input.cam.pitch = 0; // back to the normal camera angle
         return;

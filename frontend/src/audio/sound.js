@@ -34,6 +34,8 @@ export function initSound() {
   bus.on('land', ({ water } = {}) =>
     water ? noise({ from: 2200, to: 300, dur: 0.4, vol: 0.38, type: 'bandpass' }) : noise({ from: 260, dur: 0.12, vol: 0.3 }),
   );
+  bus.on('greet', () => notes([784, 1047], 0.07)); // a robot says "hi!"
+  bus.on('bump', () => tone({ from: 640, to: 320, dur: 0.14, vol: 0.15, type: 'sine' })); // boop
   bus.on('travel', () => noise({ from: 500, to: 2400, dur: 0.25, vol: 0.16, type: 'bandpass' }));
 
   // The opening: a long whoosh while the island grows, then one rising note per building.
