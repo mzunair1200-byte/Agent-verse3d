@@ -1,6 +1,7 @@
 """Thin wrapper around the Groq API, so the rest of the app never touches the SDK directly.
 
-Three functions: `complete()` returns the whole answer, `stream()` yields it piece by piece
+Four functions: `complete()` returns the whole answer, `complete_with_tools()` lets the model
+ask for a tool (the Analyst's calculator) instead, `stream()` yields the answer piece by piece
 (so chat can show the typing live), and `search()` answers after looking things up on the
 web (Groq runs the search on its side, so no extra API key is needed). All raise `LLMError` with a message that is safe to
 show to the user (it never contains the API key).
@@ -62,6 +63,41 @@ async def complete(messages: list[dict], max_tokens: int = 1200) -> tuple[str, i
         raise _friendly(e) from e
     tokens = res.usage.total_tokens if res.usage else 0
     return (res.choices[0].message.content or "").strip(), tokens
+
+
+@dataclass
+class ToolTurn:
+    """One answer from the model when it may call tools.
+
+    Either `calls` is empty and `text` is the final answer, or `calls` lists the tools it
+    wants run ({"id", "name", "arguments"}). `message` is the model's turn exactly as it must
+    be sent back in the conversation, before our tool results."""
+    text: str
+    calls: list[dict]
+    tokens: int
+    message: dict
+
+
+async def complete_with_tools(messages: list[dict], tools: list[dict], max_tokens: int = 1200) -> ToolTurn:
+    """Like complete(), but the model may ask to run one of `tools` instead of answering."""
+    try:
+        res = await _get_client().chat.completions.create(
+            model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.3,
+            tools=tools, tool_choice="auto",
+        )
+    except GroqError as e:
+        raise _friendly(e) from e
+    msg = res.choices[0].message
+    calls = [
+        {"id": c.id, "name": c.function.name, "arguments": c.function.arguments or "{}"}
+        for c in (msg.tool_calls or [])
+    ]
+    message = {"role": "assistant", "content": msg.content or ""}
+    if calls:
+        message["tool_calls"] = [
+            {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in calls
+        ]
+    return ToolTurn((msg.content or "").strip(), calls, res.usage.total_tokens if res.usage else 0, message)
 
 
 @dataclass

@@ -68,8 +68,11 @@ def test_run_streams_full_workflow(client, token, fake_llm):
                 break
     assert events[0]["type"] == "run_start"
     handoffs = [(e["from"], e["to"]) for e in events if e["type"] == "handoff"]
-    assert handoffs == [("planner", "researcher"), ("researcher", "analyst"), ("analyst", "writer")]
-    assert [e["agent"] for e in events if e["type"] == "agent_done"] == ["planner", "researcher", "analyst", "writer"]
+    # the draft goes to the Planner for review; the fake answer has no "VERDICT: REVISE", so it is approved
+    assert handoffs == [("planner", "researcher"), ("researcher", "analyst"), ("analyst", "writer"), ("writer", "planner")]
+    assert [e["agent"] for e in events if e["type"] == "agent_done"] == ["planner", "researcher", "analyst", "writer", "planner"]
+    [review] = [e for e in events if e["type"] == "review"]
+    assert review["verdict"] == "approve" and review["round"] == 1
     assert events[-1]["report"].startswith("Line one")
 
 
@@ -121,7 +124,7 @@ def test_run_uses_web_search_and_lists_sources(client, token, monkeypatch):
     assert [e["type"] for e in research] == ["agent_start", "tool_call", "tool_result", "agent_done"]
     assert research[1]["tool"]["name"] == "web_search"
     assert "ev sales" in research[2]["text"] and "example.com" in research[2]["text"]
-    assert len(prompts) == 3 and PAGE in prompts[1]  # the analyst got the notes with the link
+    assert len(prompts) == 4 and PAGE in prompts[1]  # planner, analyst (got the notes with the link), writer, review
     report = events[-1]["report"]
     assert f"Grew [1]({PAGE}), and invented. Up [1]({PAGE})." in report  # the link nobody opened is gone
     assert report.endswith(f"## Sources\n\n1. [EV 2026 data]({PAGE})")
@@ -176,3 +179,105 @@ def test_run_stops_when_the_wait_is_too_long(client, token, monkeypatch):
     [error] = [e for e in events if e["type"] == "error"]
     assert "30 minutes" in error["text"]
     assert not events[-1].get("report")
+
+
+# --- Review loop (Planner checks the Writer's draft) ------------------------------------
+
+def scripted(monkeypatch, verdicts):
+    """Fake LLM: reviews answer with the next verdict from `verdicts`; everyone else writes a draft.
+
+    Returns the list of prompts the Writer got, so tests can see the revisions."""
+    writer_prompts = []
+    left = list(verdicts)
+
+    async def complete(messages, max_tokens=0):
+        system, user = messages[0]["content"], messages[-1]["content"]
+        if "reviewing the Writer's draft" in system:
+            return (left.pop(0) if left else "VERDICT: APPROVE"), 5
+        if system.startswith("You are Writer"):
+            writer_prompts.append(user)
+            return f"# Report v{len(writer_prompts)}", 5
+        return "Some notes.", 5
+
+    monkeypatch.setattr(llm, "complete", complete)
+    return writer_prompts
+
+
+def test_review_sends_draft_back_once_then_approves(client, token, monkeypatch):
+    writer_prompts = scripted(monkeypatch, ["VERDICT: REVISE\n1. Add a conclusion.\n2. Cite the sources."])
+    events = run(client, token)
+    handoffs = [(e["from"], e["to"], e["payload"]["file"]) for e in events if e["type"] == "handoff"][3:]
+    assert handoffs == [("writer", "planner", "draft.md"), ("planner", "writer", "feedback.md"), ("writer", "planner", "draft.md")]
+    reviews = [(e["verdict"], e["round"]) for e in events if e["type"] == "review"]
+    assert reviews == [("revise", 1), ("approve", 2)]
+    assert len(writer_prompts) == 2
+    assert "Add a conclusion" in writer_prompts[1] and "# Report v1" in writer_prompts[1]  # feedback + old draft
+    assert events[-1]["report"] == "# Report v2"
+
+
+def test_review_stops_after_max_revisions(client, token, monkeypatch):
+    from app import runner
+
+    writer_prompts = scripted(monkeypatch, ["VERDICT: REVISE\n1. More detail."] * 5)
+    events = run(client, token)
+    assert len(writer_prompts) == runner.MAX_REVISIONS + 1  # the first draft + 2 rewrites
+    assert [e["verdict"] for e in events if e["type"] == "review"] == ["revise"] * runner.MAX_REVISIONS
+    last_writer = [e for e in events if e["type"] == "agent_done" and e["agent"] == "writer"][-1]
+    assert last_writer["text"] == "Finished: report.md"  # the last draft goes straight out, no review
+    assert events[-1]["report"] == "# Report v3"
+
+
+def test_no_review_rounds_after_the_deadline(client, token, monkeypatch):
+    from app import runner
+
+    monkeypatch.setattr(runner, "REVIEW_DEADLINE", -1)  # every run is "out of time"
+    writer_prompts = scripted(monkeypatch, ["VERDICT: REVISE\n1. More detail."])
+    events = run(client, token)
+    assert not [e for e in events if e["type"] == "review"]
+    assert len(writer_prompts) == 1 and events[-1]["report"] == "# Report v1"
+
+
+def test_read_review():
+    from app.runner import read_review
+
+    assert read_review("VERDICT: REVISE\n1. Fix the title.") == ("revise", "1. Fix the title.")
+    assert read_review("**Verdict:** approve") == ("approve", "")
+    assert read_review("Looks fine to me.") == ("approve", "Looks fine to me.")  # unclear = approve
+    assert read_review("VERDICT: REVISE") == ("approve", "")  # nothing to fix = approve
+
+
+# --- Analyst calculator ------------------------------------------------------------------
+
+def test_analyst_uses_the_calculator(client, token, fake_llm, monkeypatch):
+    seen = []
+
+    async def complete_with_tools(messages, tools, max_tokens=0):
+        seen.append([m["role"] for m in messages])
+        if len(seen) == 1:  # first turn: ask for two calculations
+            calls = [{"id": "c1", "name": "calculator", "arguments": '{"expression": "pct_change(80, 100)"}'},
+                     {"id": "c2", "name": "calculator", "arguments": '{"expression": "1/0"}'}]
+            msg = {"role": "assistant", "content": "", "tool_calls": [
+                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in calls]}
+            return llm.ToolTurn("", calls, 7, msg)
+        return llm.ToolTurn("Sales grew 25%.", [], 7, {"role": "assistant", "content": "Sales grew 25%."})
+
+    monkeypatch.setattr(llm, "complete_with_tools", complete_with_tools)
+    events = run(client, token)
+    analyst = [e for e in events if e.get("agent") == "analyst"]
+    calls = [e["tool"]["args"] for e in analyst if e["type"] == "tool_call"]
+    results = [e["text"] for e in analyst if e["type"] == "tool_result"]
+    assert calls == ["pct_change(80, 100)", "1/0"]
+    assert results[:2] == ["pct_change(80, 100) = 25", "Calculator: division by zero"]
+    assert seen[1] == ["system", "user", "assistant", "tool", "tool"]  # both answers went back to the model
+    assert [e for e in analyst if e["type"] == "agent_done"]
+
+
+def test_analyst_falls_back_when_tools_fail(client, token, fake_llm, monkeypatch):
+    async def no_tools(messages, tools, max_tokens=0):
+        raise llm.LLMError("tool use is not supported")
+
+    monkeypatch.setattr(llm, "complete_with_tools", no_tools)
+    events = run(client, token)
+    analyst_tools = [e["tool"]["name"] for e in events if e["type"] == "tool_call" and e["agent"] == "analyst"]
+    assert analyst_tools == ["groq.chat"]  # a plain answer instead
+    assert events[-1]["report"]

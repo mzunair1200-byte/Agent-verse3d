@@ -46,7 +46,7 @@ def test_finished_run_is_saved_with_report(client, fake_llm):
     assert runs[0]["task"] == "EV market"
     assert runs[0]["status"] == "done"
     assert runs[0]["has_report"] is True
-    assert runs[0]["tokens"] == 40  # 4 agents x 10 tokens
+    assert runs[0]["tokens"] == 50  # 4 agents + the Planner's review, 10 tokens each
     assert "report" not in runs[0]  # the list stays small
     assert runs[0]["created_at"].endswith("Z")  # UTC, so the browser shows the right local time
 

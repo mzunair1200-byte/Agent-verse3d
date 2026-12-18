@@ -73,6 +73,10 @@ function applyEvent(d, ev) {
     case 'handoff':
       d.stats.handoffs += 1;
       break;
+    case 'review':
+      Object.assign(a, { line: ev.text ?? '' });
+      log(ev.verdict === 'approve' ? `Approved the report: ${ev.text}` : `Asked for changes: ${ev.text}`);
+      break;
     case 'run_done':
       d.phase = 'done';
       d.failed = runFailed(ev);

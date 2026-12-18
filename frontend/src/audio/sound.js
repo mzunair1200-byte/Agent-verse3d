@@ -45,6 +45,9 @@ export function initSound() {
   bus.on('run_start', () => notes([523, 659, 784], 0.09));
   bus.on('handoff', () => noise({ from: 600, to: 2600, dur: 0.9, vol: 0.3, type: 'bandpass' }));
   bus.on('handoff_landed', () => notes([880, 1175], 0.08));
+  bus.on('review', ({ verdict }) =>
+    verdict === 'approve' ? notes([659, 784, 988], 0.08) : notes([392, 330], 0.12), // "ta-da" or "hmm"
+  );
   bus.on('agent_done', () => tone({ from: 988, dur: 0.25, vol: 0.12 }));
   bus.on('error', siren);
   bus.on('run_done', (ev) => {

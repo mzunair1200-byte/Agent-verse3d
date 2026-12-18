@@ -95,6 +95,11 @@ export default function Game() {
           island.crystal.userData.pulse = 0.6;
         });
       }),
+      // The Planner's review: green sparkle when it approves, orange when it sends the draft back.
+      bus.on('review', (ev) => {
+        const st = stations[ev.agent];
+        if (st) fx.puff(st.npcPos.clone().setY(2.6), ev.verdict === 'approve' ? '#86efac' : '#fdba74', 14, 1.1);
+      }),
       bus.on('error', (ev) => {
         const st = stations[ev.agent];
         if (st) fx.puff(st.npcPos.clone().setY(2.6), '#ef4444', 16, 1.4);

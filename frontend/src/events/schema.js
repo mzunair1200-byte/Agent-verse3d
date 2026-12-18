@@ -21,6 +21,7 @@ export const EVENT_TYPES = [
   'error',       // something failed          needs: agent, text
   'agent_done',  // agent finished its part   needs: agent
   'handoff',     // work passed on            needs: from, to, payload {file}
+  'review',      // Planner judged the draft  needs: agent, verdict ('approve'|'revise'), round, text
   'run_done',    // whole run finished
 ];
 
@@ -40,6 +41,10 @@ export function describe(ev) {
     case 'error': return `${name(ev.agent)} hit an error`;
     case 'agent_done': return `${name(ev.agent)} finished`;
     case 'handoff': return `${name(ev.from)} sent ${ev.payload?.file ?? 'work'} to ${name(ev.to)}`;
+    case 'review':
+      return ev.verdict === 'approve'
+        ? `${name(ev.agent)} approved the report`
+        : `${name(ev.agent)} sent the draft back (round ${ev.round})`;
     case 'run_done': return runFailed(ev) ? 'Run stopped' : 'Run complete!';
     default: return ev.type;
   }
@@ -49,5 +54,6 @@ export function describe(ev) {
 export function eventColor(ev) {
   if (ev.type === 'error') return '#ef4444';
   if (ev.type === 'run_done') return runFailed(ev) ? '#ef4444' : '#22c55e';
+  if (ev.type === 'review') return ev.verdict === 'approve' ? '#22c55e' : '#f59e0b';
   return AGENTS[ev.agent ?? ev.from]?.color ?? '#2b2440';
 }
