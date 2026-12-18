@@ -78,14 +78,17 @@ export function createEffects(root) {
   }
 
   const puffGeo = new THREE.IcosahedronGeometry(0.3, 0);
-  function puff(at, color = '#ffffff', n = 10, power = 1) {
+  // size: 1 = smoke puffs; small values = droplets (they also fly up more and grow less)
+  function puff(at, color = '#ffffff', n = 10, power = 1, size = 1) {
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true });
     const parts = [];
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(puffGeo, mat);
       const a = (i / n) * Math.PI * 2;
       m.position.copy(at);
-      m.userData.v = new THREE.Vector3(Math.cos(a) * 2.5 * power, (1.5 + Math.random() * 2) * power, Math.sin(a) * 2.5 * power);
+      const up = size < 1 ? 3 + Math.random() * 3 : 1.5 + Math.random() * 2;
+      m.userData.v = new THREE.Vector3(Math.cos(a) * 2.5 * power, up * power, Math.sin(a) * 2.5 * power);
+      m.scale.setScalar(size);
       root.add(m);
       parts.push(m);
     }
@@ -96,7 +99,8 @@ export function createEffects(root) {
         for (const m of parts) {
           m.position.addScaledVector(m.userData.v, dt);
           m.userData.v.multiplyScalar(0.92);
-          m.scale.setScalar(1 + life * 2);
+          if (size < 1) m.userData.v.y -= 14 * dt; // droplets fall back down
+          m.scale.setScalar(size * (1 + life * (size < 1 ? 0.3 : 2)));
         }
         mat.opacity = Math.max(0, 1 - life / 0.8);
         if (life > 0.8) {

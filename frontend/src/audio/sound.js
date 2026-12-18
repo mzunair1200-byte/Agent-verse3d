@@ -25,9 +25,15 @@ export function initSound() {
   document.addEventListener('visibilitychange', sync); // quiet while the tab is hidden
   useSettings.subscribe(sync);
 
-  bus.on('step', ({ running }) => noise({ from: 420 + Math.random() * 160, dur: 0.07, vol: running ? 0.2 : 0.13 }));
+  bus.on('step', ({ running, water }) =>
+    water
+      ? noise({ from: 1500 + Math.random() * 400, to: 500, dur: 0.16, vol: running ? 0.24 : 0.17, type: 'bandpass' }) // splosh
+      : noise({ from: 420 + Math.random() * 160, dur: 0.07, vol: running ? 0.2 : 0.13 }),
+  );
   bus.on('jump', () => tone({ from: 260, to: 520, dur: 0.16, vol: 0.14 }));
-  bus.on('land', () => noise({ from: 260, dur: 0.12, vol: 0.3 }));
+  bus.on('land', ({ water } = {}) =>
+    water ? noise({ from: 2200, to: 300, dur: 0.4, vol: 0.38, type: 'bandpass' }) : noise({ from: 260, dur: 0.12, vol: 0.3 }),
+  );
   bus.on('travel', () => noise({ from: 500, to: 2400, dur: 0.25, vol: 0.16, type: 'bandpass' }));
 
   // The opening: a long whoosh while the island grows, then one rising note per building.

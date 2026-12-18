@@ -129,6 +129,11 @@ export function buildIsland(root, colliders, lite) {
     sp.add(board);
   });
 
+  // The pond's water ellipse (POND_R wide, 85% of that deep) and how deep you can wade.
+  const POND_R = 2.95;
+  const POND_DEPTH = 0.9; // about up to the player's waist
+  let pondInfo = null;
+
   // --- pond with lily pads ----------------------------------------------
   {
     const [x, z] = SPOTS.pond;
@@ -137,7 +142,7 @@ export function buildIsland(root, colliders, lite) {
     g.position.set(x, 0, z);
     root.add(g);
     // The water is a mirror (water.js): the bank, the cattails and you show up in it.
-    const pond = water.pond(2.95);
+    const pond = water.pond(POND_R);
     pond.rotation.x = -Math.PI / 2;
     pond.scale.set(1, 0.85, 1); // its own y is the world's z once it lies down
     pond.position.y = 0.075; // just above the sandy bank disc
@@ -165,7 +170,21 @@ export function buildIsland(root, colliders, lite) {
       add(g, new THREE.CylinderGeometry(0.025, 0.03, 1.3, 5), '#4f8a3d', { x: cx, y: 0.65, z: cz, rz: (rnd() - 0.5) * 0.2 });
       add(g, new THREE.CapsuleGeometry(0.06, 0.22, 3, 6), '#7a4e32', { x: cx, y: 1.2, z: cz });
     }
-    solid(x, z, 3.0);
+    // No wall any more: you can wade in. The bottom slopes down to POND_DEPTH in the middle.
+    pondInfo = {
+      maxDepth: POND_DEPTH,
+      /** How deep the water is at a world point (0 on dry land). */
+      depthAt(px, pz) {
+        const r = Math.hypot((px - x) / POND_R, (pz - z) / (POND_R * 0.85)); // 1 = the water's edge
+        const t = Math.min(1, Math.max(0, (1 - r) / 0.6)); // 0 at the edge ... 1 from 40% inwards
+        return POND_DEPTH * t * t * (3 - 2 * t);
+      },
+      /** Start a ripple ring on the water at a world point. */
+      ripple(px, pz, strength = 1) {
+        const local = pond.worldToLocal(new THREE.Vector3(px, pond.position.y, pz));
+        pond.userData.wake(local.x, local.y, strength);
+      },
+    };
   }
 
   // --- nature -----------------------------------------------------------
@@ -345,5 +364,5 @@ export function buildIsland(root, colliders, lite) {
   add(dock, new THREE.BoxGeometry(1.4, 0.6, 3.0), '#e85d5d', { x: 2.2, y: -0.9, z: 4.8, outline: 0.04 });
   add(dock, new THREE.BoxGeometry(1.1, 0.12, 2.6), '#f7e7c6', { x: 2.2, y: -0.55, z: 4.8 });
 
-  return { crystal, props: occluders, clouds, sway, ground, water, sand };
+  return { crystal, props: occluders, clouds, sway, ground, water, sand, pond: pondInfo };
 }

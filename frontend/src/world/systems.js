@@ -55,6 +55,12 @@ function resolve(p, r, colliders) {
   return false;
 }
 
+/** Water around the player's legs: a ripple ring on the pond and a few droplets. */
+function splash(w, b, power) {
+  w.island.pond.ripple(b.x, b.z, Math.min(1.5, power));
+  w.fx.puff(new THREE.Vector3(b.x, 0.12, b.z), '#e3f6ff', power > 1 ? 14 : 7, 0.3 * power, 0.22);
+}
+
 /** Swing the code-made player's legs and arms (used until a rigged player.glb loads). */
 function stepCodePlayer(p, b, moving, speed, running, airborne, time, dt) {
   const stepsBefore = Math.floor(b.walk / Math.PI + 0.5); // a foot lands at every full leg swing
@@ -138,7 +144,9 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   // 3. Move: analog stick gives partial speed; Shift (or full stick) runs.
   const mag = Math.min(1, Math.hypot(mx, mz));
   const running = k.has('shift') || (input.joy.active && mag > 0.92);
-  const speed = (running ? RUN_SPEED : SPEED) * mag;
+  // Wading slows you down: at the deepest point to a bit over half speed.
+  const wade = w.island.pond.depthAt(b.x, b.z) / w.island.pond.maxDepth;
+  const speed = (running ? RUN_SPEED : SPEED) * mag * (1 - 0.45 * wade);
   if (mag > 0.05) {
     b.x += (mx / (Math.hypot(mx, mz) || 1)) * speed * dt;
     b.z += (mz / (Math.hypot(mx, mz) || 1)) * speed * dt;
@@ -153,9 +161,13 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   b.vx = teleported ? 0 : (b.x - ox) / dt;
   b.vz = teleported ? 0 : (b.z - oz) / dt;
 
-  // 4. Jump and fall. The "ground" is 0, or the top of a crate/barrel/log you stand on.
+  // 4. Jump and fall. The "ground" is 0, the pond's sloping bottom, or the top of a
+  //    crate/barrel/log you stand on.
   const ground = groundUnder(w, b);
   b.ground = ground;
+  const depth = w.island.pond.depthAt(b.x, b.z);
+  // Walking down the pond's slope: stay on the bottom instead of "falling" every frame.
+  if (b.grounded && b.vy <= 0 && b.y > ground && b.y - ground < 0.4) b.y = ground;
   if (input.jump && b.y <= ground + 0.001) {
     b.vy = 7.5;
     bus.emit('jump');
@@ -164,10 +176,15 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   b.vy -= GRAVITY * dt;
   b.y += b.vy * dt;
   if (b.y <= ground) {
-    if (b.vy < -4) bus.emit('land'); // a real fall, not just standing (gravity pulls a little every frame)
+    if (b.vy < -4) {
+      // a real fall, not just standing (gravity pulls a little every frame)
+      bus.emit('land', { water: depth > 0.05 });
+      if (depth > 0.05) splash(w, b, 1.6);
+    }
     b.y = ground;
     b.vy = Math.max(0, b.vy);
   }
+  b.grounded = b.y <= ground + 0.001;
 
   // 5. Walk-cycle animation.
   const p = w.player;
@@ -176,12 +193,22 @@ export function stepPlayer(w, dt, camera, camTarget, time) {
   if (p.anim) {
     // Blender player: blend its Idle / Walk / Run / Jump clips from the real speed.
     const real = teleported ? 0 : Math.hypot(b.vx, b.vz);
-    if (animatePlayer(p, real, SPEED, RUN_SPEED, airborne, dt)) bus.emit('step', { running: real > SPEED * 1.1 });
+    if (animatePlayer(p, real, SPEED, RUN_SPEED, airborne, dt)) {
+      bus.emit('step', { running: real > SPEED * 1.1, water: depth > 0.05 });
+      if (depth > 0.05) splash(w, b, 0.6 + 0.5 * running);
+    }
   } else {
     stepCodePlayer(p, b, moving, speed, running, airborne, time, dt);
   }
+  // Standing still in the water: a slow ring now and then, as if you were shifting your feet.
+  b.calm = depth > 0.05 && !moving && !airborne ? (b.calm || 0) + dt : 0;
+  if (b.calm > 1.6) {
+    b.calm = 0;
+    w.island.pond.ripple(b.x, b.z, 0.5);
+  }
   p.root.position.set(b.x, b.y, b.z);
   p.root.rotation.y = b.ry;
+  p.blob.visible = depth < 0.05; // under water the pond hides it anyway; at the edge it would float
   p.blob.position.set(b.x, ground + 0.16, b.z);
   p.blob.scale.setScalar(1 - Math.min(0.5, (b.y - ground) * 0.2));
 
@@ -250,7 +277,7 @@ function closest(info, x, z) {
 
 // How high is the floor under the player? 0, or the top of a prop they are on.
 function groundUnder(w, b) {
-  let g = 0;
+  let g = -w.island.pond.depthAt(b.x, b.z); // 0 on land, below 0 in the pond
   for (const e of w.props) {
     if (!e.shape.box && !e.shape.cyl) continue; // no standing on beach balls
     const info = propShape(e);
