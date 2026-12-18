@@ -35,6 +35,7 @@ There is also `/ws/chat` for chatting with one agent (see `backend/app/routers/c
 | `error` | `agent`, `text`, optional `tool: {name}` | Red eyes, error toast; the lab catches fire |
 | `agent_done` | `agent`, `text` | Celebrate pose, green check marker |
 | `handoff` | `from`, `to`, `payload: {file}` | Paper plane carrying `file` flies between buildings; fountain version +1 |
+| `review` | `agent` (always `planner`), `verdict` (`approve` or `revise`), `round` (1, 2...), `text` (first fix, or the approval) | Green sparkle + chime when approved; orange puff when the draft is sent back (a `handoff` planner → writer with `feedback.md` follows) |
 | `run_done` | optional `text`, optional `report` (Markdown) | With a `report`: confetti, "Run complete!" banner, report button. Without one the run counts as failed: "Run stopped", no confetti |
 
 ## Example
@@ -44,8 +45,16 @@ There is also `/ws/chat` for chatting with one agent (see `backend/app/routers/c
 { "t": 0.6,  "type": "agent_start", "agent": "planner", "text": "New task! Let me break it into steps.", "tokens": 180 }
 { "t": 6.3,  "type": "handoff", "from": "planner", "to": "researcher", "payload": { "file": "plan.json" } }
 { "t": 11.0, "type": "tool_call", "agent": "researcher", "tool": { "name": "web_search", "args": "engine=groq" }, "text": "Searching the web…" }
-{ "t": 28.0, "type": "error", "agent": "analyst", "tool": { "name": "run_python" }, "text": "KeyError: 'units_sold'" }
-{ "t": 52.3, "type": "run_done" }
+{ "t": 28.0, "type": "tool_call", "agent": "analyst", "tool": { "name": "calculator", "args": "pct_change(1.2, 1.8)" }, "text": "Calculating pct_change(1.2, 1.8)" }
+{ "t": 28.1, "type": "tool_result", "agent": "analyst", "text": "pct_change(1.2, 1.8) = 50" }
+{ "t": 44.0, "type": "handoff", "from": "writer", "to": "planner", "payload": { "file": "draft.md" } }
+{ "t": 49.5, "type": "review", "agent": "planner", "verdict": "revise", "round": 1, "text": "1. Add a conclusion." }
+{ "t": 49.5, "type": "handoff", "from": "planner", "to": "writer", "payload": { "file": "feedback.md" } }
+{ "t": 71.0, "type": "review", "agent": "planner", "verdict": "approve", "round": 2, "text": "Looks good. Approved!" }
+{ "t": 71.0, "type": "run_done", "report": "# ..." }
 ```
 
-The backend runner is `backend/app/runner.py` (LangGraph: planner → researcher → analyst → writer, each calling Groq).
+The backend runner is `backend/app/runner.py` (LangGraph): planner → researcher → analyst (with a calculator
+tool) → writer → review by the planner. If the planner asks for changes the draft goes back to the writer, at
+most twice (`MAX_REVISIONS`); no new review round starts after 150 s (`REVIEW_DEADLINE`). Tools in `tool_call`:
+`web_search` (researcher), `calculator` (analyst, see `backend/app/tools.py`), `groq.chat` (a plain model call).

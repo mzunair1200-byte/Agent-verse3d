@@ -11,8 +11,8 @@ Team: Muhammad Zunair (FA24BSE059) and Muhammad Sultan Abbas (FA24BSE013).
 AgentVerse 3D is a **task-agnostic multi-agent platform** you can watch as a game.
 
 - **Backend (in `backend/`):** FastAPI + SQLite. Sign up / log in (bcrypt password hashes, JWT tokens).
-  `/ws/run` (login required): the client sends `{type:"start", task}`; `app/runner.py` runs a LangGraph chain
-  Planner -> Researcher -> Analyst -> Writer, each calling Groq (`app/llm.py`, default model
+  `/ws/run` (login required): the client sends `{type:"start", task}`; `app/runner.py` runs a LangGraph graph
+  Planner -> Researcher -> Analyst -> Writer -> (Planner reviews -> back to Writer, at most 2 times), each calling Groq (`app/llm.py`, default model
   `openai/gpt-oss-120b`, set `GROQ_API_KEY` in `backend/.env`), and streams every step as a JSON event.
   `/ws/chat` (login required): streaming chat with one agent (personas in `app/agents.py`).
   `/runs` (login required): run history. Every live run is saved per user (`app/history.py` Recorder).
@@ -83,7 +83,7 @@ Local project root on Zunair's Windows laptop: `E:\web semester project\Agent-ve
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
-.venv\Scripts\python -m pytest -q                                                    # 40 tests (auth, chat, runner, run history; the LLM is faked, no key needed)
+.venv\Scripts\python -m pytest -q                                                    # 66 tests (auth, chat, runner, review loop, calculator, run history; the LLM is faked, no key needed)
 
 # frontend
 cd frontend
@@ -210,6 +210,7 @@ backend/
   app/routers/runs.py     /runs history API (list, get, delete; own runs only)
   app/history.py          Recorder: saves a live run as it streams; marks cut-off runs "stopped" on startup
   app/runner.py, llm.py, agents.py   LangGraph workflow, Groq wrapper, agent personas
+  app/tools.py            the Analyst's safe calculator (Groq function-calling tool)
   tests/                  pytest suite (uses a throwaway DB)
 frontend/src/auth/        api.js (fetch + token storage + runsApi), useAuth.js (zustand login state)
 frontend/src/ui/AuthModal.jsx  log in / sign up window
@@ -231,7 +232,8 @@ Walking onto the fountain (or "Give a task") opens the task window. Walking into
   "tool": { "name": "web_search", "args": "q=\"EV sales\"" }, "text": "Searching the web…", "tokens": 120 }
 ```
 Types: `run_start`, `agent_start`, `thinking`, `tool_call`, `tool_result`, `error`, `agent_done`,
-`handoff` (`from`, `to`, `payload.file`), `run_done` (optional `report` Markdown).
+`handoff` (`from`, `to`, `payload.file`), `review` (`verdict` approve/revise, `round`, `text`),
+`run_done` (optional `report` Markdown).
 Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `/ws/chat` (see `routers/chat.py`).
 
 ## Status
@@ -260,6 +262,15 @@ Done:
 - Researcher web search (idea 5, first half): `llm.search()` + `read_search()` turn Groq's search log into real links;
   `runner.add_sources()` drops links to pages nobody opened and appends "## Sources". If the search fails the run goes on
   from model memory and says so. Every prompt starts with today's date (the model otherwise assumes 2024).
+- Review loop: the Writer's draft goes back to the Planner (handoff `draft.md`), which answers "VERDICT: APPROVE" or
+  "VERDICT: REVISE" plus up to 4 fixes (`agents.REVIEW_RULES`, parsed by `runner.read_review`; unclear = approve).
+  Revise sends `feedback.md` to the Writer. At most `MAX_REVISIONS` = 2 rounds, and none start after `REVIEW_DEADLINE`
+  = 150 s into the run (keeps runs under Vercel's 5-minute limit). Each verdict is a `review` event (green/orange puff).
+- Analyst calculator (idea 5, second half): `app/tools.py` `calculate()` evaluates arithmetic safely by walking the
+  Python AST (whitelisted operators and functions incl. pct_change, cagr; no names, no attributes, size limits).
+  `llm.complete_with_tools()` uses Groq function calling; `runner.analyse_with_calculator` allows up to 4 calls
+  (shown as `calculator` tool_call/tool_result events). If tool calling fails, the Analyst falls back to a plain answer.
+  Real Groq tool calling has not been tested against the live API yet (tests fake the model).
 - Groq free limits (Dec 2026): 8,000 tokens/minute and ~100 requests/day, and one search can use 6-30k tokens. Agents wait
   (a `thinking` event says so) up to 90 s, 3 times (`runner.patiently`), so a run takes about 1-2 minutes.
 
@@ -280,8 +291,7 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
    (they show as raw symbols today).
 3. Run history: save each task and report per user (backend table + a list in the UI) so old runs can be reopened.
 4. Sound: footsteps, paper plane whoosh, error siren, a short music loop (CC0 music is available).
-5. Real agent tools: web search for the Researcher is done; still to do: sandboxed
-   Python for the Analyst.
+5. Done: real agent tools (Researcher web search, Analyst calculator). Possible later: charts from the numbers.
 6. Done: limits per user and for the whole site (`app/limits.py`, numbers in `backend/.env`).
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
 8. Done: Blender models for all 4 robots (6 status animations each), the player and the 4 buildings.
