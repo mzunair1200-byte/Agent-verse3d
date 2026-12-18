@@ -98,13 +98,15 @@ reacts to the store. The world never talks to LangGraph.
 socket.js (/ws/run events)  -> store/useRun.js  applyEvent()  -> agents' status, feed, stats
                                        │
                                        └─> bus.emit(type, ev) -> one-off effects (planes, puffs, confetti)
-world/Game.jsx useFrame loop: stepPlayer -> stepProps (push + physics step) -> stepNature -> reveal.step -> stepZones -> animateStations -> fx.update -> stepCamera (also moves the sun/shadow box with the player)
+world/Game.jsx useFrame loop: stepPlayer -> stepProps (push + physics step) -> stepNature -> reveal.step -> stepZones -> animateStations -> fx.update -> stepCamera (camera kept as smoothed yaw/pitch/distance around the player plus the
+player's orbit; entering a yard resets the orbit; also moves the sun/shadow box and sets live.camYaw for the minimap)
 React HUD (ui/*) subscribes to small slices of the store.
 ```
 
 - **State** (`store/useRun.js`, zustand): `applyEvent` is a pure reducer; `ingest(ev)` applies each
   backend event. `openTask/beginTask/abortRun` handle starting a run. Effects are emitted *after* state updates.
-- **Input** (`input/input.js`): one plain mutable `input` object (keys, joystick, tap, travel, zoom).
+- **Input** (`input/input.js`): one plain mutable `input` object (keys, joystick, tap, travel, zoom,
+  cam = camera orbit yaw/pitch from dragging; C resets it).
   Keyboard, touch joystick and taps all write into it; the game loop reads it. `live.player` is
   published for the minimap without React renders. `IS_TOUCH` switches on the phone UI.
 - **World** (`world/`): imperative three.js builders, added to the R3F scene once in `Game.jsx`.
@@ -206,8 +208,10 @@ frontend/src/ui/AuthModal.jsx  log in / sign up window
 ## Controls
 
 Desktop: WASD/arrows walk, Shift run, Space jump, E talk, Esc leave, 1-4 fast travel,
-R restart (when idle/done), H options and help, click the ground to walk, mouse wheel to zoom.
-Phone: joystick, tap the ground to walk, jump button, tap a hotbar slot to fast travel, pinch to zoom.
+R restart (when idle/done), H options and help, click the ground to walk, mouse wheel to zoom,
+drag (left or right button) to orbit the camera, C resets the camera.
+Phone: joystick, tap the ground to walk, jump button, tap a hotbar slot to fast travel, pinch to zoom,
+one-finger drag on the world to orbit the camera.
 Walking onto the fountain (or "Give a task") opens the task window. Walking into a yard (4.4 m from the robot) shows a "Talk to ..." prompt; the dialog opens only when the player presses E or taps it.
 
 ## Event contract (summary; full version in docs/EVENTS.md)

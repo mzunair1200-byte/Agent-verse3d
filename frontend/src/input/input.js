@@ -15,10 +15,12 @@ export const input = {
   travel: null, // agent id to fast-travel to (one-shot)
   respawn: false, // "I'm stuck": go back to the plaza (one-shot)
   zoom: 1, // camera distance multiplier
+  cam: { yaw: 0, pitch: 0, dragging: false }, // camera orbit added by dragging (radians); C resets
 };
 
 // Values the 3D loop publishes for the HUD (minimap) without React renders.
-export const live = { player: { x: -3.5, z: 4.5, ry: 0.6 } };
+// camYaw: which way the camera looks from (radians, 0 = from +z), so the minimap can turn with it.
+export const live = { player: { x: -3.5, z: 4.5, ry: 0.6 }, camYaw: Math.atan2(0.32, 0.72) };
 
 // Phones and tablets: a coarse pointer, or a touch screen on a small display.
 export { IS_TOUCH } from './device.js';
@@ -37,6 +39,10 @@ export function useKeyboard() {
       }
       const opts = useSettings.getState();
       if (k === 'h') return opts.toggleOptions();
+      if (k === 'c') {
+        input.cam.yaw = input.cam.pitch = 0; // back to the normal camera angle
+        return;
+      }
       if (opts.optionsOpen) {
         if (k === 'escape') opts.closeOptions();
         return; // the game ignores keys while the options panel is open

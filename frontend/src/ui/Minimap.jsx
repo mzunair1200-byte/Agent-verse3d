@@ -9,8 +9,6 @@ import { useRun } from '../store/useRun.js';
 import { ISLAND, SPOTS } from '../world/layout.js';
 
 const R = ISLAND.grass; // island radius in world units
-// Camera looks along (-0.32, -0.72) on the ground; rotate that to screen-up.
-const VIEW_TURN = Math.atan2(0.32, 0.72);
 
 export default function Minimap() {
   const ref = useRef(null);
@@ -29,9 +27,9 @@ export default function Minimap() {
       const { agents } = useRun.getState();
       ctx.clearRect(0, 0, px, px);
       ctx.save();
-      // Turn the map so "up" matches the direction the camera looks.
+      // Turn the map so "up" matches the direction the camera looks (it follows camera drags).
       ctx.translate(c, c);
-      ctx.rotate(VIEW_TURN);
+      ctx.rotate(live.camYaw);
       ctx.translate(-c, -c);
       ctx.fillStyle = '#6ec3e6';
       ctx.beginPath();
