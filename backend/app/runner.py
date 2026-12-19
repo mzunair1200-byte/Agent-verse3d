@@ -185,13 +185,13 @@ def build_graph(emit: Emit, started: float):
         plain answer. Rate limits are waited out (patiently) and other errors stop the run."""
         used = 0
         for _ in range(MAX_CALCULATIONS + 2):
-            tools = [CALCULATOR_TOOL] if used < MAX_CALCULATIONS else []
+            last = used >= MAX_CALCULATIONS  # out of calculations: the model must answer now
             try:
-                if tools:
-                    turn = await patiently("analyst", lambda: llm.complete_with_tools(messages, tools, max_tokens=1400))
-                else:  # out of calculations: the model must answer now
-                    text, tokens = await patiently("analyst", lambda: llm.complete(messages, max_tokens=1400))
-                    turn = llm.ToolTurn(text, [], tokens, {"role": "assistant", "content": text})
+                # The tool stays in every request, also the last one: the conversation already holds
+                # tool calls and their results, and the API wants their tool defined. "none" makes
+                # the model write its answer instead of asking for another calculation.
+                turn = await patiently("analyst", lambda: llm.complete_with_tools(
+                    messages, [CALCULATOR_TOOL], max_tokens=1400, tool_choice="none" if last else "auto"))
             except llm.RateLimited:
                 raise
             except llm.LLMError:
@@ -201,7 +201,18 @@ def build_graph(emit: Emit, started: float):
                     await emit({"t": now(), "type": "tool_result", "agent": "analyst", "text": _first_line(turn.text), "tokens": turn.tokens})
                 return turn.text
             messages.append(turn.message)
-            for i, call in enumerate(turn.calls):
+            tokens = turn.tokens  # shown once, on the first result of this turn
+            for call in turn.calls:
+                # Every call needs an answer (the API refuses a conversation with an unanswered
+                # call), so a call we won't run still gets one, as an error the model can read.
+                if call["name"] != CALCULATOR_TOOL["function"]["name"]:
+                    messages.append({"role": "tool", "tool_call_id": call["id"],
+                                     "content": f"Error: there is no tool called {call['name']}. Only calculator exists."})
+                    continue
+                if used >= MAX_CALCULATIONS:
+                    messages.append({"role": "tool", "tool_call_id": call["id"],
+                                     "content": "Error: no calculations left. Write your analysis with the answers you have."})
+                    continue
                 try:
                     expression = str(json.loads(call["arguments"]).get("expression", ""))
                 except (ValueError, AttributeError):
@@ -217,8 +228,8 @@ def build_graph(emit: Emit, started: float):
                     result = f"Error: {e}"
                     shown = f"Calculator: {e}"
                 used += 1
-                await emit({"t": now(), "type": "tool_result", "agent": "analyst", "text": shown[:160],
-                            "tokens": turn.tokens if i == 0 else 0})  # count the turn's tokens once
+                await emit({"t": now(), "type": "tool_result", "agent": "analyst", "text": shown[:160], "tokens": tokens})
+                tokens = 0
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
         return ""
 
