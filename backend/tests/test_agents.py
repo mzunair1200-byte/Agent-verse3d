@@ -251,7 +251,7 @@ def test_read_review():
 def test_analyst_uses_the_calculator(client, token, fake_llm, monkeypatch):
     seen = []
 
-    async def complete_with_tools(messages, tools, max_tokens=0):
+    async def complete_with_tools(messages, tools, max_tokens=0, tool_choice="auto"):
         seen.append([m["role"] for m in messages])
         if len(seen) == 1:  # first turn: ask for two calculations
             calls = [{"id": "c1", "name": "calculator", "arguments": '{"expression": "pct_change(80, 100)"}'},
@@ -273,7 +273,7 @@ def test_analyst_uses_the_calculator(client, token, fake_llm, monkeypatch):
 
 
 def test_analyst_falls_back_when_tools_fail(client, token, fake_llm, monkeypatch):
-    async def no_tools(messages, tools, max_tokens=0):
+    async def no_tools(messages, tools, max_tokens=0, tool_choice="auto"):
         raise llm.LLMError("tool use is not supported")
 
     monkeypatch.setattr(llm, "complete_with_tools", no_tools)
@@ -281,3 +281,57 @@ def test_analyst_falls_back_when_tools_fail(client, token, fake_llm, monkeypatch
     analyst_tools = [e["tool"]["name"] for e in events if e["type"] == "tool_call" and e["agent"] == "analyst"]
     assert analyst_tools == ["groq.chat"]  # a plain answer instead
     assert events[-1]["report"]
+
+
+def _turn(*calls):
+    """A model turn that asks for these tool calls: (id, name, arguments json)."""
+    calls = [{"id": i, "name": n, "arguments": a} for i, n, a in calls]
+    msg = {"role": "assistant", "content": "", "tool_calls": [
+        {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in calls]}
+    return llm.ToolTurn("", calls, 5, msg)
+
+
+def _answered(messages):
+    """Every tool call in the conversation has a tool answer (the API refuses it otherwise)."""
+    asked = [c["id"] for m in messages if m["role"] == "assistant" for c in m.get("tool_calls", [])]
+    return asked == [m["tool_call_id"] for m in messages if m["role"] == "tool"]
+
+
+def test_analyst_must_answer_when_calculations_run_out(client, token, fake_llm, monkeypatch):
+    requests = []
+
+    async def complete_with_tools(messages, tools, max_tokens=0, tool_choice="auto"):
+        requests.append((tool_choice, len(tools), _answered(messages)))
+        if tool_choice == "none":
+            return llm.ToolTurn("Done counting.", [], 5, {"role": "assistant", "content": "Done counting."})
+        n = len(requests)
+        return _turn((f"c{n}", "calculator", '{"expression": "1 + %d"}' % n))  # always wants one more
+
+    monkeypatch.setattr(llm, "complete_with_tools", complete_with_tools)
+    events = run(client, token)
+    sums = [e for e in events if e.get("agent") == "analyst" and e["type"] == "tool_call"]
+    assert len(sums) == 4  # MAX_CALCULATIONS
+    # The last request still sends the tool (the history has tool calls) but forbids calling it.
+    assert requests[-1] == ("none", 1, True)
+    assert all(ok for _, _, ok in requests)
+    assert events[-1]["report"]
+
+
+def test_analyst_answers_every_call_it_will_not_run(client, token, fake_llm, monkeypatch):
+    seen = []
+
+    async def complete_with_tools(messages, tools, max_tokens=0, tool_choice="auto"):
+        seen.append(list(messages))
+        if len(seen) == 1:  # an unknown tool, then more calculations than allowed in one turn
+            return _turn(("p", "python", '{"code": "1+1"}'),
+                         *[(f"c{i}", "calculator", '{"expression": "%d * 2"}' % i) for i in range(6)])
+        return llm.ToolTurn("All checked.", [], 5, {"role": "assistant", "content": "All checked."})
+
+    monkeypatch.setattr(llm, "complete_with_tools", complete_with_tools)
+    events = run(client, token)
+    ran = [e["tool"]["args"] for e in events if e.get("agent") == "analyst" and e["type"] == "tool_call"]
+    assert ran == ["0 * 2", "1 * 2", "2 * 2", "3 * 2"]  # only 4, and never the unknown tool
+    assert _answered(seen[1])
+    tool_answers = [m["content"] for m in seen[1] if m["role"] == "tool"]
+    assert tool_answers[0].startswith("Error: there is no tool called python")
+    assert tool_answers[-1].startswith("Error: no calculations left")
