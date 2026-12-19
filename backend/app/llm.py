@@ -78,12 +78,17 @@ class ToolTurn:
     message: dict
 
 
-async def complete_with_tools(messages: list[dict], tools: list[dict], max_tokens: int = 1200) -> ToolTurn:
-    """Like complete(), but the model may ask to run one of `tools` instead of answering."""
+async def complete_with_tools(
+    messages: list[dict], tools: list[dict], max_tokens: int = 1200, tool_choice: str = "auto"
+) -> ToolTurn:
+    """Like complete(), but the model may ask to run one of `tools` instead of answering.
+
+    `tool_choice="none"` keeps the tools in the request (the conversation already holds tool
+    calls and results, which need their tool defined) but tells the model to answer in text now."""
     try:
         res = await _get_client().chat.completions.create(
             model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.3,
-            tools=tools, tool_choice="auto",
+            tools=tools, tool_choice=tool_choice,
         )
     except GroqError as e:
         raise _friendly(e) from e
