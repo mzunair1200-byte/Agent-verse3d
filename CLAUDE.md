@@ -83,7 +83,7 @@ Local project root on Zunair's Windows laptop: `E:\web semester project\Agent-ve
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
-.venv\Scripts\python -m pytest -q                                                    # 66 tests (auth, chat, runner, review loop, calculator, run history; the LLM is faked, no key needed)
+.venv\Scripts\python -m pytest -q                                                    # 71 tests (auth, chat, runner, review loop, calculator, run history, Groq error logging; the LLM is faked, no key needed)
 
 # frontend
 cd frontend
@@ -270,7 +270,10 @@ Done:
   Python AST (whitelisted operators and functions incl. pct_change, cagr; no names, no attributes, size limits).
   `llm.complete_with_tools()` uses Groq function calling; `runner.analyse_with_calculator` allows up to 4 calls
   (shown as `calculator` tool_call/tool_result events). If tool calling fails, the Analyst falls back to a plain answer.
-  Real Groq tool calling has not been tested against the live API yet (tests fake the model).
+  Tested live on Dec 19 2026: the calculator runs and the final answer goes through.
+- Groq error logging: when Groq refuses a request, `llm._log_error` writes the reason, status and model to the server
+  log (logger `agentverse.llm`, Vercel runtime logs); a reply that stopped at max_tokens is logged too (`_log_if_cut`).
+  The player still sees the friendly message. Rate limits are not logged (the HTTP log already shows the 429s).
 - Groq free limits (Dec 2026): 8,000 tokens/minute and ~100 requests/day, and one search can use 6-30k tokens. Agents wait
   (a `thinking` event says so) up to 90 s, 3 times (`runner.patiently`), so a run takes about 1-2 minutes.
 
