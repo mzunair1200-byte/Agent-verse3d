@@ -7,6 +7,7 @@ web (Groq runs the search on its side, so no extra API key is needed). All raise
 show to the user (it never contains the API key).
 """
 import json
+import logging
 import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -14,6 +15,9 @@ from dataclasses import dataclass, field
 from groq import AsyncGroq, GroqError, RateLimitError
 
 from .config import settings
+
+# Goes to the server log (Vercel runtime logs). Never shown to the player.
+log = logging.getLogger("agentverse.llm")
 
 
 class LLMError(Exception):
@@ -41,12 +45,36 @@ def _get_client() -> AsyncGroq:
     return _client
 
 
-def _friendly(e: Exception) -> LLMError:
+def _log_error(e: Exception, what: str) -> None:
+    """Write WHY Groq refused a request to the server log, so a failed step can be traced.
+
+    The player only ever sees a friendly message; this keeps Groq's own reason
+    (e.g. "model does not support browser_search") for whoever reads the logs.
+    The API key is never part of it: we log the status code and Groq's message, not the request."""
+    status = getattr(e, "status_code", None)
+    message = getattr(e, "message", None) or str(e)
+    message = re.sub(r"gsk_\w+", "gsk_***", message)[:500]  # belt and braces: hide anything that looks like a key
+    log.warning("Groq %s failed (model=%s, status=%s): %s", what, settings.groq_model, status, message)
+
+
+def _log_if_cut(res, what: str, max_tokens: int) -> None:
+    """A reply that stopped at max_tokens is cut off. gpt-oss spends part of max_tokens on thinking,
+    so a short or empty answer often means the limit was too small, not that the model was lazy."""
+    choice = res.choices[0] if res.choices else None
+    if choice is not None and choice.finish_reason == "length":
+        used = res.usage.completion_tokens if res.usage else "?"
+        chars = len(choice.message.content or "")
+        log.warning("Groq %s reply was cut off at max_tokens=%s (model=%s, completion_tokens=%s, answer chars=%s)",
+                    what, max_tokens, settings.groq_model, used, chars)
+
+
+def _friendly(e: Exception, what: str = "request") -> LLMError:
     if isinstance(e, RateLimitError):
         try:
             return RateLimited(float(e.response.headers.get("retry-after", 30)))
         except ValueError:
             return RateLimited(30)
+    _log_error(e, what)
     text = str(e).lower()
     if "401" in text or "invalid api key" in text:
         return LLMError("Groq rejected the API key. Check GROQ_API_KEY in backend/.env.")
@@ -60,7 +88,8 @@ async def complete(messages: list[dict], max_tokens: int = 1200) -> tuple[str, i
             model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.5
         )
     except GroqError as e:
-        raise _friendly(e) from e
+        raise _friendly(e, "chat") from e
+    _log_if_cut(res, "chat", max_tokens)
     tokens = res.usage.total_tokens if res.usage else 0
     return (res.choices[0].message.content or "").strip(), tokens
 
@@ -91,7 +120,8 @@ async def complete_with_tools(
             tools=tools, tool_choice=tool_choice,
         )
     except GroqError as e:
-        raise _friendly(e) from e
+        raise _friendly(e, "tool call") from e
+    _log_if_cut(res, "tool call", max_tokens)
     msg = res.choices[0].message
     calls = [
         {"id": c.id, "name": c.function.name, "arguments": c.function.arguments or "{}"}
@@ -121,7 +151,8 @@ async def search(messages: list[dict], max_tokens: int = 2500) -> SearchResult:
             reasoning_effort="low", tools=[{"type": "browser_search"}], tool_choice="required",
         )
     except GroqError as e:
-        raise _friendly(e) from e
+        raise _friendly(e, "web search") from e
+    _log_if_cut(res, "web search", max_tokens)
     msg = res.choices[0].message
     text = (msg.content or "").strip()
     if not text:
@@ -185,4 +216,4 @@ async def stream(messages: list[dict], max_tokens: int = 800) -> AsyncIterator[s
             if chunk.choices and chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content
     except GroqError as e:
-        raise _friendly(e) from e
+        raise _friendly(e, "chat stream") from e
