@@ -56,6 +56,22 @@ export function envelope(ctx, at, dur, vol, dest, attack = 0.015) {
   return g;
 }
 
+/**
+ * One note: an oscillator that fades out, sliding from pitch `from` to `to` (Hz) over `glide` seconds. Returns its volume node,
+ * so a caller can also route it somewhere else (e.g. into the reverb).
+ */
+export function voice(ctx, { type = 'sine', from, to = from, at, dur, glide = dur, vol, dest, attack = 0.015 }) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(from, at);
+  if (to !== from) o.frequency.exponentialRampToValueAtTime(to, at + glide);
+  const env = envelope(ctx, at, dur, vol, dest, attack);
+  o.connect(env);
+  o.start(at);
+  o.stop(at + dur + 0.02);
+  return env;
+}
+
 /** A burst of filtered noise starting at `at`. */
 export function noiseBurst(eng, { at, dur, vol, type = 'lowpass', from, to = from, q = 0.7, dest = eng.sfx, send = 0 }) {
   const { ctx } = eng;

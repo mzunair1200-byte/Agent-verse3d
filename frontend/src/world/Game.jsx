@@ -10,6 +10,7 @@ import { Html } from '@react-three/drei';
 import { runFailed } from '../events/schema.js';
 import * as THREE from 'three';
 import { AGENTS, AGENT_IDS } from '../data/agents.js';
+import { STATUS } from '../data/palette.js';
 import { bus } from '../events/bus.js';
 import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
@@ -67,11 +68,12 @@ export default function Game() {
   // Quality setting (Options panel). Low: no sun shadows, no falling leaves,
   // smaller confetti. three.js rebuilds the shaders by itself when the number
   // of shadow-casting lights changes, so flipping castShadow is enough.
-  const quality = useSettings((s) => s.quality);
+  // `autoLow` is set by App.jsx when the frame rate stays under 24 fps.
+  const low = useSettings((s) => s.quality === 'low' || s.autoLow);
   useEffect(() => {
-    world.low = quality === 'low';
-    world.sun.castShadow = !world.low;
-  }, [quality, world]);
+    world.low = low;
+    world.sun.castShadow = !low;
+  }, [low, world]);
 
   // Portrait phones get a wider lens so the island fits.
   const portrait = size.height > size.width;
@@ -103,7 +105,7 @@ export default function Game() {
       }),
       bus.on('error', (ev) => {
         const st = stations[ev.agent];
-        if (st) fx.puff(st.npcPos.clone().setY(2.6), '#ef4444', 16, 1.4);
+        if (st) fx.puff(st.npcPos.clone().setY(2.6), STATUS.bad, 16, 1.4);
       }),
       bus.on('agent_done', (ev) => {
         const st = stations[ev.agent];
@@ -252,6 +254,7 @@ function StationLabels({ id, station }) {
       <Html position={station.markerPos} center zIndexRange={[5, 0]} className="no-pe">
         <div className={`marker ${status}`} style={{ '--c': a.color }}>
           {MARK[status]}
+          {status === 'error' && <span className="marker-word">Failed</span>}
         </div>
       </Html>
     </>

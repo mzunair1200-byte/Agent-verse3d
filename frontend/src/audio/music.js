@@ -13,7 +13,7 @@
 // How scheduling works: JavaScript timers are sloppy, but the audio clock is exact. So instead of
 // playing notes "now", schedule(until) books every note up to `until` on the audio clock, and the game
 // calls it every 200 ms to keep the next half second booked.
-import { envelope, noiseBurst } from './engine.js';
+import { noiseBurst, voice } from './engine.js';
 
 export const BPM = 88;
 export const STEP = 60 / BPM / 4; // one 16th note, in seconds
@@ -116,44 +116,21 @@ export function createMusic(eng) {
     const f = hz(chord.bass + add);
     const dur = len * STEP;
     for (const [type, mul, vol] of [['sine', 1, 0.34], ['triangle', 2, 0.07]]) {
-      const o = ctx.createOscillator();
-      o.type = type;
-      o.frequency.value = f * mul;
-      o.connect(envelope(ctx, at, dur, vol, bassBus, 0.02));
-      o.start(at);
-      o.stop(at + dur);
+      voice(ctx, { type, from: f * mul, at, dur, vol, dest: bassBus, attack: 0.02 });
     }
   }
 
-  function kick(at, vol) {
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(135, at);
-    o.frequency.exponentialRampToValueAtTime(42, at + 0.17);
-    o.connect(envelope(ctx, at, 0.3, vol, drumBus, 0.004));
-    o.start(at);
-    o.stop(at + 0.32);
-  }
+  // The kick's pitch drops from 135 to 42 Hz over its first 0.17 s, but the note rings for 0.3 s.
+  const kick = (at, vol) => voice(ctx, { from: 135, to: 42, glide: 0.17, at, dur: 0.3, vol, dest: drumBus, attack: 0.004 });
   function snare(at) {
     noiseBurst(eng, { at, dur: 0.2, vol: 0.34, type: 'bandpass', from: 1900, q: 0.7, dest: drumBus, send: 0.5 });
-    const o = ctx.createOscillator();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(200, at);
-    o.frequency.exponentialRampToValueAtTime(130, at + 0.1);
-    o.connect(envelope(ctx, at, 0.11, 0.2, drumBus, 0.003));
-    o.start(at);
-    o.stop(at + 0.12);
+    voice(ctx, { type: 'triangle', from: 200, to: 130, at, dur: 0.11, vol: 0.2, dest: drumBus, attack: 0.003 });
   }
   const hat = (at, vol, dur = 0.05) => noiseBurst(eng, { at, dur, vol, type: 'highpass', from: 6500, dest: drumBus });
 
   function pluck(m, at, vol) {
     for (const [type, mul, v] of [['triangle', 1, 1], ['sine', 2, 0.35]]) {
-      const o = ctx.createOscillator();
-      o.type = type;
-      o.frequency.value = hz(m) * mul;
-      o.connect(envelope(ctx, at, 0.5, vol * v, leadBus, 0.005));
-      o.start(at);
-      o.stop(at + 0.52);
+      voice(ctx, { type, from: hz(m) * mul, at, dur: 0.5, vol: vol * v, dest: leadBus, attack: 0.005 });
     }
   }
 

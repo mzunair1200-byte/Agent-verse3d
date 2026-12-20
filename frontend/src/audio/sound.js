@@ -55,11 +55,17 @@ export function initSound() {
   on('run_done', (ev) => fx.runDone(runFailed(ev)));
 
   // The music follows the mood: busier while the agents work, a soft beat when it is quiet.
+  let lastEnergy = -1;
+  let lastNight = null;
   const mood = () => {
     if (!music) return;
     const { phase, failed } = useRun.getState();
-    music.setEnergy(phase === 'running' ? 1 : failed ? 0.1 : 0.3);
-    music.setNight(useSettings.getState().night);
+    const energy = phase === 'running' ? 1 : failed ? 0.1 : 0.3;
+    const night = useSettings.getState().night;
+    if (energy !== lastEnergy) music.setEnergy(energy);
+    if (night !== lastNight) music.setNight(night);
+    lastEnergy = energy;
+    lastNight = night;
   };
   useRun.subscribe(mood);
   useSettings.subscribe(mood);

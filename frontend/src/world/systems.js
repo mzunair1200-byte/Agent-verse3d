@@ -8,6 +8,7 @@
 //   stepCamera      smooth follow camera, hides trees that block the view, moves the sun
 import * as THREE from 'three';
 import { AGENT_IDS } from '../data/agents.js';
+import { STATUS } from '../data/palette.js';
 import { bus } from '../events/bus.js';
 import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
@@ -546,7 +547,7 @@ export function animateStations(w, time, dt) {
       if (changed) {
         fx.fire.visible = err;
         fx.drawChart(err);
-        fx.windowMat.emissive.set(err ? '#ef4444' : '#ffd76a');
+        fx.windowMat.emissive.set(err ? STATUS.bad : '#ffd76a');
         fx.windowMat.color.set(err ? '#fca5a5' : '#fff3b0');
       }
       fx.siren.intensity = err ? 12 + Math.sin(time * 10) * 9 : 0;

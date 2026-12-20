@@ -137,13 +137,19 @@ address must be added to the CSP there, or the live site blocks it (the Vite dev
 
 ```
 frontend/
-  index.html              fonts (Fredoka, Nunito, JetBrains Mono), viewport-fit=cover for phones
+  index.html              fonts (Fredoka, Nunito, JetBrains Mono), viewport-fit=cover, meta + Open Graph tags (the site URL in them is
+                          hardcoded to the Vercel address: change it if the domain changes), eased splash sky
+  public/og.png           1200x630 link preview;  public/apple-touch-icon.png  180x180 home-screen icon
   vite.config.js          base './'
   src/
     main.jsx              React root (+ ?debug handle)
     App.jsx               <Canvas> (shadows="percentage", flat, adaptive dpr) + HUD layers
     styles.css            all UI styles; phone (max-width 700px) and landscape (max-height 500px) rules
     data/agents.js        AGENTS, AGENT_IDS, STATUS_LABEL
+    data/palette.js       STATUS colours (ok / bad / warn) for the 3D parts; same hexes as --ok/--bad/--warn in styles.css
+    ui/FileName.jsx       file name cut in the MIDDLE (start shrinks, `-v2.md` stays); used for outputs and the download name
+    ui/text.js            hang(text): 'hang' class when a line opens with a quote mark (see .hang in styles.css)
+    world/easeGradient.js eased stops for canvas gradients (the 3D sky)
     events/schema.js      event types, describe(ev) (one sentence per event), eventColor(ev)
     events/bus.js         tiny pub/sub for one-off effects
     audio/sound.js        connects sound to the game: listens to the bus and the stores, starts on the first click
@@ -353,3 +359,29 @@ Known warnings: "THREE.Clock deprecated" comes from inside R3F; safe to ignore.
 - The demo/mock run was removed on purpose: every run is a real task typed by the user.
 - Git commits: author is Muhammad Zunair. Do NOT add "Co-Authored-By: Claude", "Claude-Session"
   or any other AI attribution lines to commit messages or PR descriptions.
+
+## UI rules (keep these when adding or changing screens)
+
+These came from a "does not look vibe-coded" polish pass. Break one only on purpose.
+
+- **Five font sizes**, as tokens: `--fs-xs` 12, `--fs-s` 14, `--fs-m` 16, `--fs-l` 24, `--fs-xl` 40. No raw `px` font sizes.
+  Nothing under 12px, and no weight under 500 on small text (the lightest weight we load is 600).
+- **One reading edge** inside every window: `--pad` (16px). Don't invent a new side padding for a new modal.
+- **Greys are one temperature** (the violet of the ink): `--muted`, `--tint`, `--gray-2`, `--line`. No stock slate or neutral grey.
+- **Status colours** come from the island, not a template: `--ok` grass, `--bad` coral, `--warn` sticker yellow, each with `-soft`
+  (backgrounds) and `-ink` (text) versions. Text on a soft background uses the `-ink` colour. The 3D side reads `data/palette.js`.
+  Trouble is always said in words as well as colour (status text, the "Failed" tag on the marker, a "!" on the minimap).
+- **Gradients are eased** (slow at both ends, no hard line where a fade stops): `--sky` in styles.css, the scrim on `.start`,
+  the 3D sky in `world/daynight.js` via `easeGradient.js`. The loading bar stripes are a pattern on purpose.
+- **Buttons never wrap** (`white-space: nowrap`; long labels get an ellipsis). Windows never scroll sideways: long words wrap
+  (`overflow-wrap: anywhere`) and scroll boxes are `overflow-x: hidden`.
+- **Heights use `svh`** (with a `vh` line before it for old browsers), so full-screen parts don't jump when the address bar hides.
+- **Focus ring:** one global `:focus-visible` outline. Never write `outline: none` without a replacement.
+- **Codes and file names:** `font-variant-numeric: slashed-zero` on `code`, `kbd`, ids. The webfont build of JetBrains Mono has no `zero`
+  feature (checked with fontTools), but its default zero is already dotted, so 0 and O are never confused; fonts that have the
+  feature use it. File names go through `<FileName>` so they are cut in the middle.
+- **Error messages are ours, never Groq's wording:** `backend/app/llm.py` `_our_message()` maps each kind of failure (bad key, model gone,
+  too big, search unsupported, 5xx, timeout...) to our own sentence with what the player can do. Groq's exact reason only goes to the server log.
+- **Quotes** that open with a quotation mark get `hang` (mark outside the text block).
+- **Frame rate floor of 24 fps:** `App.jsx` lowers the resolution first; if the average stays under 24 fps it sets `autoLow`
+  (same as Low quality, this visit only). Avoid `backdrop-filter` and animated `filter` over the canvas: they cost frames.

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AGENTS } from '../data/agents.js';
+import { STATUS } from '../data/palette.js';
 import { buildRobot } from './robots.js';
 import { add, M, rnd, canvasTex, surface, FONT, INK, toWorld } from './toolkit.js';
 
@@ -122,11 +123,11 @@ const BUILD = {
       const c = canvas.getContext('2d');
       c.fillStyle = '#1d1a2e';
       c.fillRect(0, 0, 512, 300);
-      c.fillStyle = err ? '#ef4444' : '#fbbf24';
+      c.fillStyle = err ? STATUS.bad : '#fbbf24';
       c.font = `900 30px ${FONT}`;
       c.fillText(err ? 'KeyError!' : 'EV SALES', 24, 48);
       [70, 120, 95, 170, 210].forEach((v, i) => {
-        c.fillStyle = err && i > 2 ? '#ef4444' : ['#fbbf24', '#fb923c', '#f59e0b', '#fde047', '#22c55e'][i];
+        c.fillStyle = err && i > 2 ? STATUS.bad : ['#fbbf24', '#fb923c', '#f59e0b', '#fde047', '#22c55e'][i];
         c.fillRect(40 + i * 90, 270 - v, 60, v);
       });
       chart.needsUpdate = true;
@@ -172,7 +173,7 @@ const BUILD = {
       f.userData.y = f.position.y;
       fx.flames.push(f);
     }
-    fx.sirenBulb = add(fx.fire, new THREE.CylinderGeometry(0.3, 0.3, 0.45, 12), '#ef4444', { y: 5.55, emissive: '#ef4444', outline: 0.08 });
+    fx.sirenBulb = add(fx.fire, new THREE.CylinderGeometry(0.3, 0.3, 0.45, 12), STATUS.bad, { y: 5.55, emissive: STATUS.bad, outline: 0.08 });
     fx.siren = new THREE.PointLight('#ff3b3b', 0, 14, 1.6);
     fx.siren.position.set(0, 5.8, 0.8);
     g.add(fx.siren);

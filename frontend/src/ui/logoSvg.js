@@ -12,9 +12,11 @@
 // splash in index.html and public/favicon.svg. Flat colours only (no ids or gradients), which
 // means any number of copies can sit on one page without clashing.
 // Class names starting with "bm-" are animated in styles.css (and in the index.html splash).
+import { AGENTS } from '../data/agents.js';
+
 export const INK = '#2b2440';
 
-const AGENT_COLORS = { planner: '#8b5cf6', researcher: '#06b6d4', analyst: '#f59e0b', writer: '#3b82f6' };
+const AGENT_COLORS = Object.fromEntries(Object.entries(AGENTS).map(([id, a]) => [id, a.color]));
 
 /** The main logo mark: a floating island with the four agents on it. */
 export function brandMark() {

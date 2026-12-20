@@ -3,6 +3,7 @@
 // re-renders it 60 times a second.
 import { useEffect, useRef } from 'react';
 import { AGENTS, AGENT_IDS } from '../data/agents.js';
+import { STATUS } from '../data/palette.js';
 import { live, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 
@@ -52,13 +53,25 @@ export default function Minimap() {
         const st = agents[id].status;
         const busy = st === 'thinking' || st === 'tool' || st === 'error';
         const pulse = busy ? 1 + Math.sin(performance.now() / 180) * 0.25 : 1;
-        ctx.fillStyle = st === 'error' ? '#ef4444' : AGENTS[id].color;
+        ctx.fillStyle = st === 'error' ? STATUS.bad : AGENTS[id].color;
         ctx.strokeStyle = '#2b2440';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(c + x * s, c + z * s, 4.5 * pulse, 0, 7);
         ctx.fill();
         ctx.stroke();
+        if (st === 'error') {
+          // trouble is marked with a shape as well as a colour
+          ctx.save();
+          ctx.translate(c + x * s, c + z * s);
+          ctx.rotate(-live.camYaw); // keep the mark upright while the map turns
+          ctx.fillStyle = '#fff';
+          ctx.font = '700 9px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('!', 0, 0.5);
+          ctx.restore();
+        }
       }
       // player arrow
       const { x, z, ry } = live.player;

@@ -7,7 +7,7 @@
 // Each agent also has its own little jingle (its "voice") so you can hear who started work.
 // Every effect takes an optional start time `t`, normally "now"; giving a time lets the sounds be
 // laid out on a timeline, which is how the effects were checked without speakers.
-import { envelope, noiseBurst } from './engine.js';
+import { envelope, noiseBurst, voice } from './engine.js';
 
 export function createSfx(eng) {
   const { ctx } = eng;
@@ -38,15 +38,8 @@ export function createSfx(eng) {
   }
 
   function blip({ from, to = from, dur, vol, type = 'triangle', t = now(), send = false }) {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(from, t);
-    if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + dur);
-    const env = envelope(ctx, t, dur, vol, eng.sfx, 0.006);
+    const env = voice(ctx, { type, from, to, at: t, dur, vol, dest: eng.sfx, attack: 0.006 });
     if (send) env.connect(wet);
-    o.connect(env);
-    o.start(t);
-    o.stop(t + dur + 0.02);
   }
 
   const whoosh = ({ from, to, dur, vol, t = now(), q = 1.2 }) =>

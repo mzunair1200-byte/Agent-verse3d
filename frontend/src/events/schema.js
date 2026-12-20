@@ -11,6 +11,7 @@
 //     "text": "Searching the web…", "tokens": 120 }
 // ---------------------------------------------------------------------------
 import { AGENTS } from '../data/agents.js';
+import { STATUS } from '../data/palette.js';
 
 export const EVENT_TYPES = [
   'run_start',   // a new run begins
@@ -41,7 +42,7 @@ export function describe(ev) {
     case 'thinking': return `${name(ev.agent)} is thinking`;
     case 'tool_call': return `${name(ev.agent)} is using ${toolName(ev.tool?.name)}`;
     case 'tool_result': return `${name(ev.agent)} got a result`;
-    case 'error': return `${name(ev.agent)} hit an error`;
+    case 'error': return `${name(ev.agent)} hit an error${ev.text ? `: ${ev.text}` : ''}`;
     case 'agent_done': return `${name(ev.agent)} finished`;
     case 'handoff': return `${name(ev.from)} sent ${ev.payload?.file ?? 'work'} to ${name(ev.to)}`;
     case 'review':
@@ -55,9 +56,9 @@ export function describe(ev) {
 
 // Colour for the timeline dot: the agent's colour, red for errors.
 export function eventColor(ev) {
-  if (ev.type === 'error') return '#ef4444';
-  if (ev.type === 'run_done') return runFailed(ev) ? '#ef4444' : '#22c55e';
-  if (ev.type === 'review') return ev.verdict === 'approve' ? '#22c55e' : '#f59e0b';
+  if (ev.type === 'error') return STATUS.bad;
+  if (ev.type === 'run_done') return runFailed(ev) ? STATUS.bad : STATUS.ok;
+  if (ev.type === 'review') return ev.verdict === 'approve' ? STATUS.ok : STATUS.warn;
   return AGENTS[ev.agent ?? ev.from]?.color ?? '#2b2440';
 }
 

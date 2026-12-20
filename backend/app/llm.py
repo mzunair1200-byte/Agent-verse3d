@@ -12,7 +12,7 @@ import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
-from groq import AsyncGroq, GroqError, RateLimitError
+from groq import APIConnectionError, APITimeoutError, AsyncGroq, GroqError, RateLimitError
 
 from .config import settings
 
@@ -45,15 +45,23 @@ def _get_client() -> AsyncGroq:
     return _client
 
 
+def _reason(e: Exception) -> tuple[int | None, str]:
+    """Groq's own status code and message for a failed request, safe to show.
+
+    Anything that looks like an API key or an organization id is masked first:
+    a rate-limit text, for example, names the organization."""
+    status = getattr(e, "status_code", None)
+    message = getattr(e, "message", None) or str(e)
+    message = re.sub(r"gsk_\w+", "gsk_***", message)  # belt and braces: hide anything that looks like a key
+    message = re.sub(r"\borg_\w+", "org_***", message)
+    return status, " ".join(message.split())[:500]
+
+
 def _log_error(e: Exception, what: str) -> None:
     """Write WHY Groq refused a request to the server log, so a failed step can be traced.
 
-    The player only ever sees a friendly message; this keeps Groq's own reason
-    (e.g. "model does not support browser_search") for whoever reads the logs.
     The API key is never part of it: we log the status code and Groq's message, not the request."""
-    status = getattr(e, "status_code", None)
-    message = getattr(e, "message", None) or str(e)
-    message = re.sub(r"gsk_\w+", "gsk_***", message)[:500]  # belt and braces: hide anything that looks like a key
+    status, message = _reason(e)
     log.warning("Groq %s failed (model=%s, status=%s): %s", what, settings.groq_model, status, message)
 
 
@@ -68,6 +76,31 @@ def _log_if_cut(res, what: str, max_tokens: int) -> None:
                     what, max_tokens, settings.groq_model, used, chars)
 
 
+def _our_message(e: Exception) -> str:
+    """Our own sentence for a Groq failure. Groq's wording is never shown to the player.
+
+    Simple version: we look at the status code (and a few keywords in Groq's text) to work out
+    WHAT went wrong, then say it in our own words, with what the player can do about it.
+    Groq's exact reason still goes to the server log (see _log_error)."""
+    status, message = _reason(e)
+    text = message.lower()
+    if status in (401, 403) or "invalid api key" in text:
+        return "Groq rejected the API key. Check GROQ_API_KEY in backend/.env."
+    if "browser_search" in text or ("search" in text and "not supported" in text):
+        return "Web search is not available on the current AI model, so the Researcher cannot look things up."
+    if status == 404 or "decommissioned" in text or "does not exist" in text or "model_not_found" in text:
+        return "The AI model this app uses is no longer available. The owner needs to pick a new model (GROQ_MODEL)."
+    if status == 413 or "too large" in text or "reduce your message" in text or "context length" in text:
+        return "That task was too big for the AI in one go. Try a shorter, more focused task."
+    if status == 400 and ("content" in text and ("policy" in text or "filter" in text)):
+        return "The AI refused this request. Try wording the task differently."
+    if status is not None and status >= 500:
+        return "The AI service is having a problem on its side. Try again in a minute."
+    if isinstance(e, (APIConnectionError, APITimeoutError)):
+        return "The connection to the AI timed out. Check the network and try again."
+    return "Something went wrong while talking to the AI. Try again soon."
+
+
 def _friendly(e: Exception, what: str = "request") -> LLMError:
     if isinstance(e, RateLimitError):
         try:
@@ -75,10 +108,7 @@ def _friendly(e: Exception, what: str = "request") -> LLMError:
         except ValueError:
             return RateLimited(30)
     _log_error(e, what)
-    text = str(e).lower()
-    if "401" in text or "invalid api key" in text:
-        return LLMError("Groq rejected the API key. Check GROQ_API_KEY in backend/.env.")
-    return LLMError("Can't reach the AI right now. Try again soon.")
+    return LLMError(_our_message(e))
 
 
 async def complete(messages: list[dict], max_tokens: int = 1200) -> tuple[str, int]:

@@ -3,22 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
-    <title>AgentVerse 3D</title>
+    <title>AgentVerse 3D: four AI agents on a playable island</title>
+    <meta name="description" content="Walk a tiny explorer around a cartoon island and watch a Planner, Researcher, Analyst and Writer agent hand work to each other, live." />
+    <link rel="canonical" href="https://agent-verse3d-d32f.vercel.app/" />
+    <meta name="color-scheme" content="light" />
+    <!-- Link previews (chat apps, social sites, search results). The image URL has to be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AgentVerse 3D" />
+    <meta property="og:title" content="AgentVerse 3D: four AI agents on a playable island" />
+    <meta property="og:description" content="Walk a tiny explorer around a cartoon island and watch a Planner, Researcher, Analyst and Writer agent hand work to each other, live." />
+    <meta property="og:url" content="https://agent-verse3d-d32f.vercel.app/" />
+    <meta property="og:image" content="https://agent-verse3d-d32f.vercel.app/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The AgentVerse 3D island with four robot agents, their buildings and the title." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AgentVerse 3D: four AI agents on a playable island" />
+    <meta name="twitter:description" content="Walk a tiny explorer around a cartoon island and watch a Planner, Researcher, Analyst and Writer agent hand work to each other, live." />
+    <meta name="twitter:image" content="https://agent-verse3d-d32f.vercel.app/og.png" />
+    <meta name="twitter:image:alt" content="The AgentVerse 3D island with four robot agents, their buildings and the title." />
     <meta name="claude:search" content="AgentVerse 3D is a playable cartoon island where four AI agents (Planner, Researcher, Analyst, Writer) work in their own buildings while a run plays out live. You walk a small explorer around with keys, a touch joystick or by tapping, visit each robot agent to read what it is thinking and which tool it is using, and watch paper-plane handoffs, a lab fire when a tool fails, and confetti when the report is done. It looks like a cozy low-poly game world with chunky sticker-style buttons, similar to explorable 3D portfolio sites." />
     <meta name="theme-color" content="#7cc4f5" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
     <style>
       /* The splash: shown while the 3D and physics code downloads. Same look as the in-app loading screen (ui/LoadingScreen.jsx). */
-      .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: linear-gradient(#5fb4f2 0%, #a9dcfb 55%, #e9f7ff 100%); color: #2b2440; font: 800 15px 'Nunito', system-ui, sans-serif; overflow: hidden; }
+      html, body { margin: 0; background: #7cc4f5; }
+      /* Same eased sky as --sky in styles.css: slow at both ends, so no band shows where the fade stops. */
+      .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: linear-gradient(#5fb4f2 0.0%, #61b5f2 7.1%, #68b9f3 14.3%, #71bef4 21.4%, #7cc4f6 28.6%, #89cbf8 35.7%, #96d2f9 42.9%, #a2d8fa 50.0%, #acddfb 57.1%, #b8e3fc 64.3%, #c6e9fd 71.4%, #d3eefe 78.6%, #def3fe 85.7%, #e6f6ff 92.9%, #e9f7ff 100.0%); color: #2b2440; font: 800 16px 'Nunito', system-ui, sans-serif; overflow: hidden; }
       .splash .stage { width: 300px; height: 300px; display: grid; place-items: center; }
-      .splash .mark { width: 170px; height: 170px; filter: drop-shadow(0 6px 0 rgba(43, 36, 64, 0.12)); }
+      .splash .mark { width: 170px; height: 170px; }
       .splash .mark svg { width: 100%; height: 100%; display: block; overflow: visible; }
       .splash .title { font: 700 40px/1 'Fredoka', system-ui, sans-serif; letter-spacing: -0.01em; }
       .splash .title span { color: #8b5cf6; }
-      .splash .title em { font-style: normal; font-size: 20px; background: #ffcf3f; border: 3px solid #2b2440; border-radius: 10px; padding: 0 8px; vertical-align: 10px; }
+      .splash .title em { font-style: normal; font-size: 24px; background: #ffcf3f; border: 3px solid #2b2440; border-radius: 10px; padding: 0 8px; vertical-align: 10px; }
       .splash .bar { width: min(340px, 78vw); height: 18px; border: 3px solid #2b2440; border-radius: 99px; background: #fff; box-shadow: 0 5px 0 #2b2440; overflow: hidden; margin-top: 8px; }
       .splash .bar i { display: block; height: 100%; width: 8%; border-radius: 99px; background: repeating-linear-gradient(-45deg, #8b5cf6 0 12px, #a78bfa 12px 24px); background-size: 34px 34px; animation: fill 9s cubic-bezier(0.1, 0.7, 0.2, 1) forwards, stripes 0.8s linear infinite; }
       .splash #splash-text { margin: 2px 0 0; }
@@ -34,7 +56,7 @@
       @keyframes pop { 0%, 22%, 100% { transform: scale(1); } 10% { transform: scale(1.3); } }
       @keyframes fill { to { width: 88%; } }
       @keyframes stripes { to { background-position: 34px 0; } }
-      @media (max-width: 520px), (max-height: 560px) { .splash .stage { width: 230px; height: 230px; } .splash .mark { width: 128px; height: 128px; } .splash .title { font-size: 32px; } }
+      @media (max-width: 520px), (max-height: 560px) { .splash .stage { width: 230px; height: 230px; } .splash .mark { width: 128px; height: 128px; } .splash .title { font-size: 40px; } }
       @media (prefers-reduced-motion: reduce) { .splash * { animation: none !important; } .splash .bar i { width: 60%; } }
     </style>
   </head>

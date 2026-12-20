@@ -10,6 +10,7 @@
 // Nothing here changes the game itself: it only repaints the same world.
 import * as THREE from 'three';
 import { M } from './toolkit.js';
+import { addEasedStops } from './easeGradient.js';
 import { useSettings } from '../store/useSettings.js';
 
 const DAY = {
@@ -52,10 +53,10 @@ export function createDayNight({ scene, world, gl }) {
   scene.background = skyTex;
   const paintSky = (t) => {
     const g = ctx.createLinearGradient(0, 0, 0, 256);
-    const c = new THREE.Color();
-    g.addColorStop(0, '#' + mix(DAY.skyTop, NIGHT.skyTop, t, c).getHexString());
-    g.addColorStop(0.6, '#' + mix(DAY.skyMid, NIGHT.skyMid, t, c).getHexString());
-    g.addColorStop(1, '#' + mix(DAY.skyLow, NIGHT.skyLow, t, c).getHexString());
+    // Eased, so there is no visible band where one colour hands over to the next.
+    // getRGB gives sRGB (0..1) like the old hex strings did.
+    const key = (at, a, b) => [at, mix(a, b, t, new THREE.Color()).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace)];
+    addEasedStops(g, [key(0, DAY.skyTop, NIGHT.skyTop), key(0.6, DAY.skyMid, NIGHT.skyMid), key(1, DAY.skyLow, NIGHT.skyLow)]);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 2, 256);
     skyTex.needsUpdate = true;

@@ -9,6 +9,8 @@ import { AGENTS, STATUS_LABEL } from '../data/agents.js';
 import { useRun } from '../store/useRun.js';
 import { IS_TOUCH } from '../input/input.js';
 import { AgentLogo } from './Logo.jsx';
+import FileName from './FileName.jsx';
+import { hang } from './text.js';
 
 // Reveal `text` a few characters at a time; restarts when the text changes.
 function useTypewriter(text, speed = 28) {
@@ -44,7 +46,9 @@ function Facts({ a, agent }) {
         ))}
       </dd>
       <dt>Hands over</dt>
-      <dd>{a.outputs.join(', ')}</dd>
+      <dd className="outputs">
+        {a.outputs.map((file) => <FileName key={file} name={file} />)}
+      </dd>
       <dt>Last active</dt>
       <dd>{agent.at === null ? 'Not yet' : `${agent.at.toFixed(1)}s into the run`}</dd>
     </dl>
@@ -90,7 +94,7 @@ function ChatBox({ id, name, context }) {
       {messages.length > 0 && (
         <div className="chat-list" ref={listRef}>
           {messages.map((m, i) => (
-            <p key={i} className={`bubble ${m.role}`}>
+            <p key={i} className={`bubble ${m.role} ${hang(m.text)}`}>
               {m.text || <span className="typing">…</span>}
             </p>
           ))}
@@ -138,7 +142,7 @@ export default function Dialog() {
         </button>
       </div>
 
-      <p className="speech">
+      <p className={`speech ${hang(shown)}`}>
         {shown}
         <span className="caret" />
       </p>

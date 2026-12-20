@@ -34,7 +34,9 @@ def test_refused_search_logs_groq_reason(monkeypatch, caplog):
     use_fake_client(monkeypatch, bad_request("browser_search is not supported with this model (key gsk_abc123)"))
     with caplog.at_level(logging.WARNING, logger="agentverse.llm"), pytest.raises(llm.LLMError) as err:
         asyncio.run(llm.search([{"role": "user", "content": "hi"}]))
-    assert str(err.value) == "Can't reach the AI right now. Try again soon."  # the player's message is unchanged
+    # the player gets OUR sentence about this error, never Groq's wording
+    assert str(err.value) == "Web search is not available on the current AI model, so the Researcher cannot look things up."
+    assert "browser_search" not in str(err.value) and "gsk_abc123" not in str(err.value)
     line = caplog.records[-1].getMessage()
     assert "web search failed" in line and "status=400" in line
     assert "browser_search is not supported" in line
@@ -61,3 +63,29 @@ def test_cut_off_reply_is_logged(monkeypatch, caplog):
     assert text == "# Short"  # the answer still goes through
     line = caplog.records[-1].getMessage()
     assert "chat reply was cut off at max_tokens=1800" in line and "answer chars=7" in line
+
+
+@pytest.mark.parametrize("status, text, expected", [
+    (401, "Invalid API Key", "Groq rejected the API key"),
+    (404, "The model `x` does not exist", "no longer available"),
+    (413, "Request too large for model", "too big for the AI"),
+    (503, "Service unavailable", "problem on its side"),
+    (400, "something nobody planned for gsk_secret99", "Something went wrong while talking to the AI"),
+])
+def test_each_groq_error_gets_our_own_message(monkeypatch, status, text, expected):
+    req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    err = groq.APIStatusError(text, response=httpx.Response(status, request=req), body=None)
+    use_fake_client(monkeypatch, err)
+    with pytest.raises(llm.LLMError) as out:
+        asyncio.run(llm.complete([{"role": "user", "content": "hi"}]))
+    assert expected in str(out.value)
+    assert text.lower() not in str(out.value).lower()  # Groq's own wording is not repeated
+    assert "gsk_" not in str(out.value)
+
+
+def test_a_dropped_connection_gets_our_own_message(monkeypatch):
+    req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    use_fake_client(monkeypatch, groq.APIConnectionError(request=req))
+    with pytest.raises(llm.LLMError) as out:
+        asyncio.run(llm.complete([{"role": "user", "content": "hi"}]))
+    assert "timed out" in str(out.value)

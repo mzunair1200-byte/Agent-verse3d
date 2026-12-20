@@ -32,6 +32,9 @@ export const useSettings = create((set, get) => ({
   night: saved.night ?? false,
   // Which HUD panels are folded away: top bar, mission card, agents, timeline.
   collapsed: { top: false, mission: false, agents: SMALL_SCREEN, timeline: false, ...saved.collapsed },
+  // Set by App.jsx when the frame rate stays under 24 fps: the same as Low quality, for this visit only.
+  autoLow: false,
+  setAutoLow: (autoLow) => set({ autoLow }),
   optionsOpen: false,
   // Presentation mode (key P). Not saved: a reload always starts in the normal view.
   presentation: false,

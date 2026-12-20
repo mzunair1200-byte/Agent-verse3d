@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AGENTS } from '../data/agents.js';
+import { STATUS } from '../data/palette.js';
 import { add, M, INK, surface } from './toolkit.js';
 import { animateModel } from './models.js';
 
@@ -406,7 +407,7 @@ const PERSONA = {
 };
 
 const KEYS = ['bob', 'shake', 'sway', 'lean', 'turn', 'hTilt', 'hNod', 'hTurn', 'lf', 'lo', 'rf', 'ro'];
-const RED = new THREE.Color('#ef4444');
+const RED = new THREE.Color(STATUS.bad);
 
 /** Called every frame: personality pose + eyes, blinking and the glowing light. */
 export function animateRobot(n, status, time, dt, changed) {

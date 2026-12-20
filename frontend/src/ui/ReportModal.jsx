@@ -9,6 +9,8 @@ import { useRun } from '../store/useRun.js';
 import { useHistory } from '../store/useHistory.js';
 import { TimelineList } from './Timeline.jsx';
 import Analytics from './Analytics.jsx';
+import FileName from './FileName.jsx';
+import { hang } from './text.js';
 
 // ---------- inline formatting ----------
 // One regex finds the next inline token. Order matters: code first (its
@@ -51,7 +53,10 @@ function renderMarkdown(md) {
   let para = [];
   const k = () => out.length;
   const flush = () => {
-    if (para.length) out.push(<p key={k()}>{inline(para.join(' '), `p${k()}`)}</p>);
+    if (para.length) {
+      const text = para.join(' ');
+      out.push(<p key={k()} className={hang(text)}>{inline(text, `p${k()}`)}</p>);
+    }
     para = [];
   };
 
@@ -114,7 +119,7 @@ function renderMarkdown(md) {
       i -= 1;
       const key = k();
       const Tag = ordered ? 'ol' : 'ul';
-      out.push(<Tag key={key}>{items.map((t, j) => <li key={j}>{inline(t, `l${key}-${j}`)}</li>)}</Tag>);
+      out.push(<Tag key={key}>{items.map((t, j) => <li key={j} className={hang(t)}>{inline(t, `l${key}-${j}`)}</li>)}</Tag>);
       continue;
     }
 
@@ -137,7 +142,8 @@ function renderMarkdown(md) {
         i += 1;
       }
       i -= 1;
-      out.push(<blockquote key={k()}>{inline(quote.join(' '), `q${k()}`)}</blockquote>);
+      const text = quote.join(' ');
+      out.push(<blockquote key={k()} className={hang(text)}>{inline(text, `q${k()}`)}</blockquote>);
       continue;
     }
 
@@ -166,10 +172,12 @@ async function copyText(text) {
   }
 }
 
+// The name a downloaded report gets: the task, lower-cased with dashes, plus .md.
+const fileNameFor = (title) => `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'report'}.md`;
+
 function download(text, title) {
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
   const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: `${slug || 'report'}.md` });
+  const link = Object.assign(document.createElement('a'), { href: url, download: fileNameFor(title) });
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -250,6 +258,7 @@ function ReportView({ task, status, date, report, error, events, openTimeline, o
             <button className="btn small" onClick={() => window.print()}>
               Print / PDF
             </button>
+            <FileName name={fileNameFor(task || 'report')} />
           </div>
         )}
         {events?.length > 0 && (

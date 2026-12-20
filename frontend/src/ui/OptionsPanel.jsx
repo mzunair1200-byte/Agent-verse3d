@@ -10,6 +10,7 @@ export default function OptionsPanel() {
   const open = useSettings((s) => s.optionsOpen);
   const sound = useSettings((s) => s.sound);
   const quality = useSettings((s) => s.quality);
+  const autoLow = useSettings((s) => s.autoLow);
   const night = useSettings((s) => s.night);
   const setNight = useSettings((s) => s.setNight);
   const presentation = useSettings((s) => s.presentation);
@@ -44,7 +45,7 @@ export default function OptionsPanel() {
               onChange={setSound}
             />
           </Row>
-          <Row label="Quality" hint="Low turns off shadows and some effects">
+          <Row label="Quality" hint={autoLow ? 'Lowered for now: this device was running under 24 frames a second' : 'Low turns off shadows and some effects'}>
             <Toggle
               value={quality}
               options={[['high', 'High'], ['low', 'Low']]}
