@@ -4,6 +4,7 @@
 // standing in that yard = open the agent's dialog. The "i" button opens the same
 // dialog from anywhere, without moving.
 import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
+import { toolName } from '../events/schema.js';
 import { input } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import Panel from './Panel.jsx';
@@ -38,7 +39,7 @@ function AgentCard({ id }) {
         <b>{a.name}</b>
         <span className="agent-status">{STATUS_LABEL[agent.status]}</span>
         <span className="agent-line">
-          {agent.status === 'tool' && agent.tool && <span className="tool-tag">{agent.tool.name}</span>}
+          {agent.status === 'tool' && agent.tool && <span className="tool-tag">{toolName(agent.tool.name)}</span>}
           <span>{agent.line || a.role}</span>
         </span>
       </button>

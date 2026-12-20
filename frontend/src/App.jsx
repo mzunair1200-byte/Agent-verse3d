@@ -12,6 +12,8 @@ import AuthModal from './ui/AuthModal.jsx';
 import TaskModal from './ui/TaskModal.jsx';
 import OptionsPanel from './ui/OptionsPanel.jsx';
 import HistoryPanel from './ui/HistoryPanel.jsx';
+import DemoBadge from './ui/DemoBadge.jsx';
+import Presentation from './ui/Presentation.jsx';
 import { useSettings } from './store/useSettings.js';
 import { useAuth } from './auth/useAuth.js';
 import { IS_TOUCH, useKeyboard } from './input/input.js';
@@ -24,6 +26,7 @@ export default function App() {
   const [dpr, setDpr] = useState(IS_TOUCH ? 1.25 : 1.75);
   // Low quality caps the resolution at 1 (fewer pixels to draw).
   const low = useSettings((s) => s.quality === 'low');
+  const presentation = useSettings((s) => s.presentation);
   const maxDpr = low ? 1 : IS_TOUCH ? 1.5 : 2;
 
   // On load: check whether the saved login is still valid.
@@ -33,7 +36,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app">
+    <div className={`app ${presentation ? 'presentation' : ''}`}>
       <Canvas
         shadows="percentage"
         dpr={Math.min(dpr, maxDpr)}
@@ -55,6 +58,8 @@ export default function App() {
       <OptionsPanel />
       <AuthModal />
       <StartScreen />
+      <DemoBadge />
+      <Presentation />
     </div>
   );
 }

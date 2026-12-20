@@ -1,6 +1,8 @@
 // Options and help panel: sound, quality, "I'm stuck" respawn, and the
 // controls list. Opened with the Menu button (top right) or the H key.
+import { playDemo } from '../events/demo.js';
 import { input } from '../input/input.js';
+import { useRun } from '../store/useRun.js';
 import { useSettings } from '../store/useSettings.js';
 import Controls from './Controls.jsx';
 
@@ -10,8 +12,15 @@ export default function OptionsPanel() {
   const quality = useSettings((s) => s.quality);
   const night = useSettings((s) => s.night);
   const setNight = useSettings((s) => s.setNight);
+  const presentation = useSettings((s) => s.presentation);
+  const running = useRun((s) => s.phase === 'running');
   const { setSound, setQuality, closeOptions } = useSettings.getState();
   if (!open) return null;
+
+  const demo = () => {
+    closeOptions();
+    playDemo();
+  };
 
   const unstuck = () => {
     input.respawn = true; // the game loop moves the player back to the plaza
@@ -48,6 +57,16 @@ export default function OptionsPanel() {
               options={[[false, 'Day'], [true, 'Night']]}
               onChange={setNight}
             />
+          </Row>
+          <Row label="Presentation" hint="Clean screen, camera follows the work (P)">
+            <button className="btn small" onClick={useSettings.getState().togglePresentation}>
+              {presentation ? 'Turn off' : 'Turn on'}
+            </button>
+          </Row>
+          <Row label="Demo" hint="Replay a saved run, no login or backend needed">
+            <button className="btn small" onClick={demo} disabled={running}>
+              Play recorded run
+            </button>
           </Row>
           <Row label="Stuck?" hint="Go back to the plaza">
             <button className="btn small" onClick={unstuck}>I'm stuck</button>

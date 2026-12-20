@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
 import { describe, toolName } from '../events/schema.js';
 import { input, IS_TOUCH } from '../input/input.js';
+import { submitTask } from '../events/socket.js';
+import { playDemo } from '../events/demo.js';
 import { useRun } from '../store/useRun.js';
 import Minimap from './Minimap.jsx';
 import TopBar from './TopBar.jsx';
@@ -44,12 +46,15 @@ function MissionCard() {
   const openTask = useRun((s) => s.openTask);
   const hasReport = useRun((s) => !!s.liveReport);
   const showReport = useRun((s) => s.showReport);
+  // The connection dropped or never opened: offer a way on.
+  const lost = phase !== 'running' && (link === 'error' || link === 'disconnected') && !!task && phase !== 'done';
 
   let quest;
   if (phase === 'running') quest = last ? describe(last) : 'Starting the agents…';
   else if (notice) quest = notice;
   else if (failed) quest = 'The run stopped because of an error. Try again with a new task.';
   else if (phase === 'done') quest = 'Run complete! Read the report.';
+  else if (lost) quest = "Connection lost. Is the backend running?";
   else if (link === 'error' || link === 'disconnected') quest = "Can't reach the backend. Is it running?";
   else quest = 'Walk to the fountain and give the agents a task';
 
@@ -60,7 +65,17 @@ function MissionCard() {
       <p className="quest-line">{quest}</p>
       {(phase !== 'idle' || last) && <Summary />}
       <TimelineButton />
-      {phase !== 'running' && (
+      {lost && (
+        <div className="quest-actions">
+          <button className="btn primary small" onClick={() => submitTask(task)}>
+            Retry
+          </button>
+          <button className="btn small" onClick={playDemo}>
+            Play recorded demo
+          </button>
+        </div>
+      )}
+      {phase !== 'running' && !lost && (
         <div className="quest-actions">
           <button className="btn primary small" onClick={openTask}>
             {phase === 'done' ? 'New task' : 'Give a task'}

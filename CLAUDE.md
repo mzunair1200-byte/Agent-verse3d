@@ -185,6 +185,8 @@ frontend/
     ui/Minimap.jsx        canvas minimap (rotated to match the camera)
     ui/Joystick.jsx       touch joystick + jump button
     ui/StartScreen.jsx    title screen with controls
+    events/demo.js        replays data/demoRun.json (one real recorded run) through ingest(), no backend
+    ui/Presentation.jsx   key P: camera follows the working agent, report opens itself; ui/DemoBadge.jsx
     events/summary.js     summarize(events): the run totals and per-agent share (live and saved runs)
     ui/Analytics.jsx      those numbers, in the done banner and on the report
     ui/ReportModal.jsx    report.md viewer (built-in markdown: headings, lists, ---, tables, quotes, code, bold/italic/links)
@@ -248,8 +250,8 @@ Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `
 `docs/PLAN.md` is the plan for the UI/UX and presentation upgrade (command-centre HUD, mission templates,
 agent inspector, saved events + timeline, report screen + analytics, presentation mode + recorded demo).
 Work through its phases in order, one commit per phase, and stop after each phase for the user to test.
-Phases 1 (command-centre HUD), 2 (mission templates), 3 (agent inspector), 4 (saved events + timeline) and 5 (report screen + analytics) are
-built; phases 6-7 are not started.
+Phases 1 (command-centre HUD), 2 (mission templates), 3 (agent inspector), 4 (saved events + timeline), 5 (report screen + analytics) and
+6 (presentation mode + recorded demo) are built; phase 7 is not started.
 
 ## Status
 

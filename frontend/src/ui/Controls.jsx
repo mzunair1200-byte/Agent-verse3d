@@ -19,7 +19,7 @@ export default function Controls() {
           <li>Walk up to an agent · <kbd>E</kbd> talk · <kbd>Esc</kbd> leave</li>
           <li><b>Drag</b> to turn the camera · wheel to zoom · <kbd>C</kbd> reset view</li>
           <li><kbd>1</kbd>–<kbd>4</kbd> fast travel · click ground to walk</li>
-          <li><kbd>R</kbd> new task (when idle) · <kbd>N</kbd> day / night · <kbd>H</kbd> options and help</li>
+          <li><kbd>R</kbd> new task (when idle) · <kbd>N</kbd> day / night · <kbd>H</kbd> options · <kbd>P</kbd> present</li>
         </>
       )}
     </ul>

@@ -24,6 +24,7 @@ const freshRun = () => ({
   agents: freshAgents(),
   timeline: [], // every event of this run, in order (ui/Timeline.jsx)
   startedAt: null, // when this run began (shown on the report)
+  demo: false, // the run on screen is the recorded one (events/demo.js)
   last: null, // most recent event
   toast: null, // error pop-up
   stats: { handoffs: 0, tools: 0, errors: 0, tokens: 0 },
@@ -141,7 +142,7 @@ export const useRun = create((set, get) => ({
   ingest: (ev) => {
     const s = get();
     const d = draftOf(s);
-    if (ev.type === 'run_start') Object.assign(d, freshRun(), { agents: freshAgents(), stats: freshRun().stats, startedAt: s.startedAt ?? Date.now() });
+    if (ev.type === 'run_start') Object.assign(d, freshRun(), { agents: freshAgents(), stats: freshRun().stats, startedAt: s.startedAt ?? Date.now(), demo: s.demo });
     d.t = ev.t ?? s.t;
     if (d.phase === 'idle' || d.phase === 'done') d.phase = 'running';
     applyEvent(d, ev);

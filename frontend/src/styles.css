@@ -777,3 +777,28 @@ h1, h2, h3, .banner-title { text-wrap: balance; }
   .summary div:first-child { display: none; }
   .summary dt { text-transform: none; }
 }
+
+/* ---------- recorded demo label: above every window ---------- */
+.demo-badge {
+  position: fixed; z-index: 80; left: 50%; transform: translateX(-50%);
+  top: calc(var(--sa-t) + 2px);
+  display: flex; align-items: center; gap: 10px; padding: 3px 4px 3px 12px; white-space: nowrap;
+  background: #ffcf3f; border: var(--edge); border-radius: 99px; font: 600 14px 'Fredoka', sans-serif;
+}
+.demo-badge .btn.small { padding: 2px 10px; box-shadow: none; }
+
+/* ---------- presentation mode (key P): less chrome, bigger text ---------- */
+.presentation .who, .presentation .top-right, .presentation .slot kbd, .presentation .talk-prompt { display: none; }
+@media (min-width: 701px) and (min-height: 501px) {
+  .presentation { --panel-w: 360px; }
+  .presentation .quest-line, .presentation .timeline { font-size: 15px; }
+  .presentation .top-title { font-size: 20px; }
+  .presentation .timeline .tl-t, .presentation .timeline .tl-state { font-size: 13px; }
+  .presentation .timeline { max-height: 340px; }
+}
+/* while the label is up, the top bar and windows make room for it */
+.app:has(.demo-badge) { --below-bar: calc(var(--gap) + var(--sa-t) + var(--topbar-h) + 18px + var(--sp-3)); }
+.app:has(.demo-badge) .topbar { margin-top: 18px; }
+.app:has(.demo-badge) .modal-bg { padding-top: 40px; }
+.app:has(.demo-badge) .modal { max-height: calc(100dvh - 56px); }
+.presentation .top-actions > .link { display: none; }

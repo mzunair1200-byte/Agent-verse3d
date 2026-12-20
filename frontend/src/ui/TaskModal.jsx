@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRun } from '../store/useRun.js';
 import { submitTask } from '../events/socket.js';
+import { playDemo } from '../events/demo.js';
 import { MISSIONS, EXAMPLES } from '../data/missions.js';
 
 export default function TaskModal() {
@@ -76,6 +77,9 @@ export default function TaskModal() {
         {unfilled && <p className="task-hint">Replace {unfilled} with your own words to run.</p>}
         <button className="btn primary" disabled={!text.trim() || Boolean(unfilled)}>
           Run the agents
+        </button>
+        <button type="button" className="link" onClick={playDemo}>
+          Play recorded run
         </button>
       </form>
     </div>

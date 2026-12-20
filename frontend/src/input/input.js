@@ -40,6 +40,7 @@ export function useKeyboard() {
       const opts = useSettings.getState();
       if (k === 'h') return opts.toggleOptions();
       if (k === 'n') return opts.toggleNight(); // day / night
+      if (k === 'p') return opts.togglePresentation();
       if (k === 'c') {
         input.cam.yaw = input.cam.pitch = 0; // back to the normal camera angle
         return;
@@ -57,7 +58,7 @@ export function useKeyboard() {
       input.keys.add(k);
       if (k === ' ') input.jump = true;
       if (k === 'e') s.openDialog();
-      if (k === 'escape') (s.taskOpen ? s.closeTask() : s.report ? s.showReport(false) : s.dialog ? s.closeDialog() : s.closeBanner());
+      if (k === 'escape') (s.taskOpen ? s.closeTask() : s.report ? s.showReport(false) : s.dialog ? s.closeDialog() : s.banner ? s.closeBanner() : opts.presentation && opts.togglePresentation());
       if (k === 'r' && (s.phase === 'done' || s.phase === 'idle')) s.openTask();
       if (['1', '2', '3', '4'].includes(k)) input.travel = AGENT_IDS[Number(k) - 1];
     };

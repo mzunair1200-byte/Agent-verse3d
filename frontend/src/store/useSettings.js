@@ -33,6 +33,9 @@ export const useSettings = create((set, get) => ({
   // Which HUD panels are folded away: top bar, mission card, agents, timeline.
   collapsed: { top: false, mission: false, agents: SMALL_SCREEN, timeline: false, ...saved.collapsed },
   optionsOpen: false,
+  // Presentation mode (key P). Not saved: a reload always starts in the normal view.
+  presentation: false,
+  togglePresentation: () => set((s) => ({ presentation: !s.presentation, optionsOpen: false })),
 
   setSound: (sound) => {
     set({ sound });
