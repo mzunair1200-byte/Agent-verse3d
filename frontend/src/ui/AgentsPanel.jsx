@@ -1,7 +1,8 @@
 // One small card per agent: what it is doing right now.
 // Simple version: it only reads the run store, which is filled by backend events.
 // First click = fast travel there (same as keys 1-4). Click again while you are
-// standing in that yard = open the agent's dialog.
+// standing in that yard = open the agent's dialog. The "i" button opens the same
+// dialog from anywhere, without moving.
 import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
 import { input } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
@@ -26,19 +27,29 @@ function AgentCard({ id }) {
     else input.travel = id;
   };
   return (
-    <button
-      className={`agent-card ${agent.status} ${here ? 'here' : ''}`}
-      style={{ '--c': a.color }}
-      onClick={go}
-      title={here ? `Talk to ${a.name}` : `Go to the ${a.place}`}
-    >
-      <span className="agent-dot" />
-      <b>{a.name}</b>
-      <span className="agent-status">{STATUS_LABEL[agent.status]}</span>
-      <span className="agent-line">
-        {agent.status === 'tool' && agent.tool && <span className="tool-tag">{agent.tool.name}</span>}
-        <span>{agent.line || a.role}</span>
-      </span>
-    </button>
+    <div className="agent-row">
+      <button
+        className={`agent-card ${agent.status} ${here ? 'here' : ''}`}
+        style={{ '--c': a.color }}
+        onClick={go}
+        title={here ? `Talk to ${a.name}` : `Go to the ${a.place}`}
+      >
+        <span className="agent-dot" />
+        <b>{a.name}</b>
+        <span className="agent-status">{STATUS_LABEL[agent.status]}</span>
+        <span className="agent-line">
+          {agent.status === 'tool' && agent.tool && <span className="tool-tag">{agent.tool.name}</span>}
+          <span>{agent.line || a.role}</span>
+        </span>
+      </button>
+      <button
+        className="agent-info"
+        onClick={() => useRun.getState().inspect(id)}
+        aria-label={`About ${a.name}`}
+        title={`About ${a.name}`}
+      >
+        i
+      </button>
+    </div>
   );
 }

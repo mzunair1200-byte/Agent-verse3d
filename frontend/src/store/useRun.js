@@ -12,7 +12,7 @@ import { describe, eventColor, runFailed } from '../events/schema.js';
 import { bus } from '../events/bus.js';
 
 const freshAgents = () =>
-  Object.fromEntries(AGENT_IDS.map((id) => [id, { status: 'idle', line: '', tool: null, log: [] }]));
+  Object.fromEntries(AGENT_IDS.map((id) => [id, { status: 'idle', line: '', tool: null, log: [], at: null }]));
 
 // Everything that resets when a run (re)starts.
 const freshRun = () => ({
@@ -86,7 +86,7 @@ function applyEvent(d, ev) {
     default:
       break;
   }
-  if (a) d.agents[id] = a;
+  if (a) d.agents[id] = { ...a, at: ev.t ?? d.t }; // `at`: when it last did something
   d.last = ev;
   d.feed = [...d.feed.slice(-5), { id: ++feedId, t: ev.t ?? d.t, text: describe(ev), color: eventColor(ev) }];
 }
@@ -154,14 +154,21 @@ export const useRun = create((set, get) => ({
 
   // Proximity: walking into an agent's yard only remembers who is near, which shows
   // the "Talk to ..." prompt. The dialog opens when the player asks (E or tap).
-  // Leaving the yard (or walking straight into another one) closes it.
+  // Leaving the yard (or walking straight into another one) closes it. A dialog
+  // opened from the Agents panel for some other agent stays open.
   setNear: (id) => {
-    if (id === get().near) return;
-    set({ near: id, dialog: null });
+    const { near, dialog } = get();
+    if (id === near) return;
+    set({ near: id, dialog: dialog === near ? null : dialog });
   },
   openDialog: () => {
     const s = get();
     if (s.near) set({ dialog: s.near });
+  },
+  // Look at any agent from the Agents panel, without walking there.
+  inspect: (id) => {
+    const s = get();
+    if (!s.taskOpen && !s.report) set({ dialog: id });
   },
   closeBanner: () => set({ banner: false }),
   closeDialog: () => set({ dialog: null }),

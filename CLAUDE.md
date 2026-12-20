@@ -180,7 +180,8 @@ frontend/
     ui/TopBar.jsx         logo, run status, mission title, account, day/night, menu (collapsible)
     ui/AgentsPanel.jsx    one card per agent; click = fast travel, click again in the yard = dialog
     ui/Panel.jsx          collapsible HUD card (folded state in useSettings.collapsed)
-    ui/Dialog.jsx         RPG-style agent dialog (typewriter line, tool in hand, recent log, chat box)
+    ui/Dialog.jsx         RPG-style agent dialog / inspector (typewriter line, task, tools, files, last activity, log,
+                          chat box); opens in a yard or from the "i" button in AgentsPanel (useRun.inspect)
     ui/Minimap.jsx        canvas minimap (rotated to match the camera)
     ui/Joystick.jsx       touch joystick + jump button
     ui/StartScreen.jsx    title screen with controls
@@ -245,7 +246,7 @@ Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `
 `docs/PLAN.md` is the plan for the UI/UX and presentation upgrade (command-centre HUD, mission templates,
 agent inspector, saved events + timeline, report screen + analytics, presentation mode + recorded demo).
 Work through its phases in order, one commit per phase, and stop after each phase for the user to test.
-Phases 1 (command-centre HUD) and 2 (mission templates) are built; phases 3-7 are not started.
+Phases 1 (command-centre HUD), 2 (mission templates) and 3 (agent inspector) are built; phases 4-7 are not started.
 
 ## Status
 

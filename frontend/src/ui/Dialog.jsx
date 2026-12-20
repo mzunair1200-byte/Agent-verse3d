@@ -1,6 +1,7 @@
-// RPG-style dialog: opens when you ask to talk (E / tap the prompt) in an agent's yard.
-// The agent "speaks" its latest reasoning line with a typewriter effect,
-// shows the tool in its hand and its recent work log.
+// RPG-style dialog and agent inspector: opens when you ask to talk (E / tap the
+// prompt) in an agent's yard, or from the "i" button in the Agents panel.
+// The agent "speaks" its latest line with a typewriter effect, then come the
+// facts about it, its recent work log and the chat box.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
 import { useChat } from '../chat/useChat.js';
@@ -24,6 +25,30 @@ const IDLE_LINES = {
   idle: 'Beep boop. Nothing to do yet. Start a run at the fountain!',
   waiting: 'Waiting for my turn. I will start when work is handed to me.',
 };
+
+// The facts about one agent: task, tools (the one in use lights up), files, last activity.
+function Facts({ a, agent }) {
+  const task = useRun((s) => s.task);
+  return (
+    <dl className="facts">
+      <dt>Task</dt>
+      <dd className="fact-task" title={task}>{task || 'No task yet'}</dd>
+      <dt>Tools</dt>
+      <dd>
+        {a.tools.length === 0 && 'None'}
+        {a.tools.map((name) => (
+          <span key={name} className={`tool-chip ${agent.tool?.name === name ? 'on' : ''}`}>
+            {name}
+          </span>
+        ))}
+      </dd>
+      <dt>Hands over</dt>
+      <dd>{a.outputs.join(', ')}</dd>
+      <dt>Last active</dt>
+      <dd>{agent.at === null ? 'Not yet' : `${agent.at.toFixed(1)}s into the run`}</dd>
+    </dl>
+  );
+}
 
 // Chat with this agent. Needs a login (the backend talks to the language model for you).
 function ChatBox({ id, name, context }) {
@@ -91,6 +116,7 @@ export default function Dialog() {
   const id = useRun((s) => s.dialog);
   const agent = useRun((s) => (s.dialog ? s.agents[s.dialog] : null));
   const closeDialog = useRun((s) => s.closeDialog);
+  const here = useRun((s) => s.near === s.dialog);
   const line = agent ? agent.line || IDLE_LINES[agent.status] || '…' : '';
   const shown = useTypewriter(line);
   if (!id || !agent) return null;
@@ -128,6 +154,8 @@ export default function Dialog() {
         </div>
       )}
 
+      <Facts a={a} agent={agent} />
+
       {log.length > 0 && (
         <div className="log">
           {log.map((l, i) => (
@@ -141,7 +169,9 @@ export default function Dialog() {
       <ChatBox id={id} name={a.name} context={agent.line} />
 
       <div className="dlg-foot">
-        <small>{IS_TOUCH ? 'Walk away to leave' : 'Walk away or press Esc to leave'}</small>
+        <small>
+          {IS_TOUCH ? (here ? 'Walk away to leave' : '') : here ? 'Walk away or press Esc to leave' : 'Press Esc to close'}
+        </small>
         <button className="btn small" onClick={closeDialog}>
           Leave
         </button>
