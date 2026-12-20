@@ -175,7 +175,10 @@ frontend/
     world/reveal.js       the opening: only the plaza at first, then the island grows and the buildings rise
     world/systems.js      per-frame systems: player, props (push/stand/respawn), nature sway, zones, station animation, follow camera
     world/Game.jsx        R3F bridge: useFrame loop, bus subscriptions, pointer tap/pinch/wheel, Html labels
-    ui/Hud.jsx            quest card, minimap, event feed (desktop), error toast, done banner, talk prompt, hotbar
+    ui/Hud.jsx            lays out the HUD: mission card + summary strip, minimap, event feed (desktop), error toast, done banner, talk prompt, hotbar
+    ui/TopBar.jsx         logo, run status, mission title, account, day/night, menu (collapsible)
+    ui/AgentsPanel.jsx    one card per agent; click = fast travel, click again in the yard = dialog
+    ui/Panel.jsx          collapsible HUD card (folded state in useSettings.collapsed)
     ui/Dialog.jsx         RPG-style agent dialog (typewriter line, tool in hand, recent log, chat box)
     ui/Minimap.jsx        canvas minimap (rotated to match the camera)
     ui/Joystick.jsx       touch joystick + jump button
@@ -241,6 +244,7 @@ Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `
 `docs/PLAN.md` is the plan for the UI/UX and presentation upgrade (command-centre HUD, mission templates,
 agent inspector, saved events + timeline, report screen + analytics, presentation mode + recorded demo).
 Work through its phases in order, one commit per phase, and stop after each phase for the user to test.
+Phase 1 (command-centre HUD) is built; phases 2-7 are not started.
 
 ## Status
 

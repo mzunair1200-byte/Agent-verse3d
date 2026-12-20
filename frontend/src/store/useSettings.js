@@ -1,4 +1,4 @@
-// Player options (sound, quality, day/night) plus whether the Options panel is open.
+// Player options (sound, quality, day/night, folded panels) plus whether the Options panel is open.
 //
 // Simple version: a tiny zustand store, separate from the run store because
 // these choices belong to the player, not to a run. Sound and quality are
@@ -18,6 +18,10 @@ function load() {
 
 const saved = load();
 
+// Small screens (phone portrait or landscape) start with the big panels closed,
+// so the island stays visible. A player's own choice always wins (saved).
+const SMALL_SCREEN = window.matchMedia('(max-width: 700px), (max-height: 500px)').matches;
+
 export const useSettings = create((set, get) => ({
   // Sound effects and music on/off (read by audio/sound.js).
   sound: saved.sound ?? true,
@@ -26,6 +30,8 @@ export const useSettings = create((set, get) => ({
   quality: saved.quality ?? (IS_TOUCH ? 'low' : 'high'),
   // Night mode: moonlight, stars, glowing lamps and fireflies (world/daynight.js).
   night: saved.night ?? false,
+  // Which HUD panels are folded away: top bar, mission card, agents, event feed.
+  collapsed: { top: false, mission: false, agents: SMALL_SCREEN, feed: false, ...saved.collapsed },
   optionsOpen: false,
 
   setSound: (sound) => {
@@ -41,14 +47,18 @@ export const useSettings = create((set, get) => ({
     persist(get());
   },
   toggleNight: () => get().setNight(!get().night),
+  togglePanel: (name) => {
+    set((s) => ({ collapsed: { ...s.collapsed, [name]: !s.collapsed[name] } }));
+    persist(get());
+  },
   openOptions: () => set({ optionsOpen: true }),
   closeOptions: () => set({ optionsOpen: false }),
   toggleOptions: () => set((s) => ({ optionsOpen: !s.optionsOpen })),
 }));
 
-function persist({ sound, quality, night }) {
+function persist({ sound, quality, night, collapsed }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ sound, quality, night }));
+    localStorage.setItem(KEY, JSON.stringify({ sound, quality, night, collapsed }));
   } catch {
     /* private mode or storage full: the setting just isn't remembered */
   }

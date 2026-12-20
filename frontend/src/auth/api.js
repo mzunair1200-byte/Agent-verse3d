@@ -9,7 +9,7 @@ const TOKEN_KEY = 'av_token';
 export function apiBase() {
   const q = new URLSearchParams(location.search).get('api');
   const url = q || import.meta.env.VITE_API_URL || `${location.protocol}//${location.hostname}:8000`;
-  return new URL(url, location.origin).href.replace(/\/$/, '');
+  return new URL(url, location.href).href.replace(/\/$/, '');
 }
 
 /** The live-mode WebSocket address on the same backend. */

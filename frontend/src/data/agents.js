@@ -20,7 +20,7 @@ export const AGENTS = {
   analyst: {
     name: 'Analyst',
     place: 'Lab',
-    role: 'Runs Python on the data',
+    role: 'Crunches the numbers',
     color: '#f59e0b',
     pos: [20, 0],
   },

@@ -1,5 +1,6 @@
 """Run history tests: live runs are saved per user and can be listed, opened and deleted."""
 from datetime import timedelta
+
 import pytest
 from conftest import socket
 

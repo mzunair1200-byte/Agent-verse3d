@@ -19,6 +19,18 @@
   --sa-l: env(safe-area-inset-left, 0px);
   --sa-r: env(safe-area-inset-right, 0px);
   --gap: 16px;
+  /* HUD design system: top bar and panels */
+  --topbar-h: 54px;
+  --panel-w: 300px;
+  --r-s: 11px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --fs-xs: 11px;
+  --fs-s: 13px;
+  --fs-m: 15px;
+  --tint: #f5f2fc;
+  --below-bar: calc(var(--gap) + var(--sa-t) + var(--topbar-h) + var(--sp-3));
   font-family: 'Nunito', system-ui, sans-serif;
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
@@ -94,32 +106,86 @@ kbd {
 .hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
 .hud > * { pointer-events: auto; }
 
-/* Left column: quest card with the event feed under it, so they can never overlap. */
-.hud > .left-col {
+/* Top bar: logo, run status, mission title, account, day/night, menu. */
+.topbar {
   position: absolute;
   top: calc(var(--gap) + var(--sa-t));
   left: calc(var(--gap) + var(--sa-l));
+  right: calc(var(--gap) + var(--sa-r));
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+}
+.topbar.folded { right: auto; }
+.brand { font: 700 19px 'Fredoka', sans-serif; white-space: nowrap; }
+.brand span { color: var(--brand); }
+.top-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-m); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+
+/* Left column: mission card, agents, event feed, stacked so they never overlap. */
+.hud > .left-col {
+  position: absolute;
+  top: var(--below-bar);
+  left: calc(var(--gap) + var(--sa-l));
+  max-height: calc(100% - var(--below-bar) - var(--gap));
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: 0 6px 6px 0; /* room for the drop shadows */
   pointer-events: none; /* empty space must not block clicks on the island */
 }
-.left-col > * { pointer-events: auto; }
+.left-col > * { pointer-events: auto; flex: none; }
 
-.quest {
-  width: 300px;
-  padding: 12px 14px 14px;
+/* A collapsible panel (ui/Panel.jsx). */
+.panel { width: var(--panel-w); }
+.panel.folded { width: auto; }
+.panel-head {
+  appearance: none; border: 0; background: none; width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  font: 600 var(--fs-s) 'Fredoka', sans-serif; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); cursor: pointer;
 }
-.quest-top { display: flex; align-items: center; gap: 8px; }
-.run-id { font-size: 11px; color: var(--muted); }
-.quest h1 { margin: 6px 0 4px; font-size: 19px; font-weight: 700; line-height: 1.15; }
-.quest-line { margin: 0 0 10px; font-weight: 700; font-size: 14px; line-height: 1.35; }
+.panel-body { padding: 0 var(--sp-3) var(--sp-3); }
+.mission h1 { display: none; margin: 0 0 var(--sp-1); font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.quest-line { margin: 0 0 var(--sp-2); font-weight: 700; font-size: 14px; line-height: 1.35; }
+.summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-1); margin: 0 0 var(--sp-3); text-align: center; }
+.mission .summary:last-child { margin-bottom: 0; }
+.summary div { background: var(--tint); border: 2px solid var(--ink); border-radius: var(--r-s); padding: var(--sp-1) 0; min-width: 0; }
+.summary dd { margin: 0; font: 600 var(--fs-s) 'Fredoka', sans-serif; }
+.summary dt { font-size: 8px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+
+/* Agent cards */
+.agents .panel-body { display: grid; gap: var(--sp-2); }
+.agent-card {
+  appearance: none; width: 100%; min-width: 0; text-align: left; cursor: pointer; color: var(--ink);
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: var(--sp-2);
+  padding: 5px var(--sp-2); background: #fff; border: 2px solid var(--ink); border-radius: var(--r-s);
+  font: inherit;
+}
+.agent-card:hover, .agent-card.thinking, .agent-card.tool { background: color-mix(in srgb, var(--c) 16%, #fff); }
+.agent-card.error { background: #fee2e2; }
+.agent-card.here { outline: 3px dashed var(--c); outline-offset: 1px; }
+.agent-dot { grid-row: span 2; width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); }
+.agent-card.thinking .agent-dot, .agent-card.tool .agent-dot { animation: pulse 0.9s infinite; }
+.agent-card b { font-size: 14px; font-weight: 600; }
+.agent-status { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.agent-card.done .agent-status { color: #15803d; }
+.agent-card.error .agent-status { color: var(--bad); }
+.agent-line { grid-column: 2 / -1; display: flex; align-items: center; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+.agent-line span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-line .tool-tag { font-size: 10px; padding: 0 5px; flex: none; }
+
 .bar { height: 10px; border: 2px solid var(--ink); border-radius: 99px; background: #eee9f8; overflow: hidden; }
 .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #06b6d4, #f59e0b, #3b82f6); transition: width 0.3s; }
 
 .top-right {
   position: absolute;
-  top: calc(var(--gap) + var(--sa-t));
+  top: var(--below-bar);
   right: calc(var(--gap) + var(--sa-r));
   display: flex;
   flex-direction: column;
@@ -128,12 +194,7 @@ kbd {
 }
 .minimap { border-radius: 50%; border: var(--edge); box-shadow: var(--pop); background: #6ec3e6; }
 
-.feed {
-  width: 300px;
-  padding: 10px 12px;
-  font-size: 13px;
-}
-.feed h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.feed { font-size: var(--fs-s); }
 .feed-row { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-weight: 700; animation: slideIn 0.25s ease-out; }
 .feed-row i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
 .feed-t { font-size: 11px; color: var(--muted); width: 40px; flex: none; }
@@ -141,7 +202,8 @@ kbd {
 /* error toast */
 .toast {
   position: absolute;
-  top: calc(var(--gap) + var(--sa-t));
+  z-index: 1;
+  top: var(--below-bar);
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, calc(100vw - 2 * var(--gap)));
@@ -453,20 +515,22 @@ kbd {
 
 /* ---------- phones (portrait) ---------- */
 @media (max-width: 700px) {
-  :root { --gap: 10px; --r: 15px; }
-  .quest { width: calc(100vw - 2 * var(--gap) - 100px - var(--sa-l) - var(--sa-r)); padding: 9px 11px 11px; }
-  .quest h1 { font-size: 16px; }
-  .quest-line { font-size: 13px; margin-bottom: 8px; }
-  .run-id { display: none; }
-  .feed { display: none; } /* the quest card already shows the latest event */
-  .top-right .btn.icon { width: 36px; height: 36px; }
+  :root { --gap: 10px; --r: 15px; --topbar-h: 48px; --panel-w: calc(100vw - 2 * var(--gap) - 108px - var(--sa-l) - var(--sa-r)); }
+  .topbar { gap: var(--sp-2); padding-left: var(--sp-2); }
+  .brand { font-size: 16px; }
+  .brand .brand-long, .top-title { display: none; } /* the mission card shows the title */
+  .top-actions .who b { display: none; }
+  .mission h1 { display: block; }
+  .quest-line { font-size: var(--fs-s); }
+  .summary { grid-template-columns: repeat(3, 1fr); }
+  .feed { display: none; } /* the mission card already shows the latest event */
   .hotbar { bottom: calc(160px + var(--sa-b)); gap: 6px; }
   .slot { width: 78px; padding: 7px 4px 6px; border-radius: 13px; }
   .slot b { font-size: 13px; }
   .slot small { font-size: 9px; }
   .slot-dot { width: 14px; height: 14px; }
   .talk-prompt { bottom: calc(242px + var(--sa-b)); font-size: 15px; }
-  .toast { top: calc(var(--gap) + var(--sa-t) + 140px); }
+  .toast { top: calc(var(--below-bar) + 140px); }
   .banner { top: 42%; padding: 14px; }
   .banner-title { font-size: 23px; }
   .dialog { bottom: calc(var(--gap) + var(--sa-b)); padding: 12px 13px 10px; }
@@ -481,10 +545,16 @@ kbd {
 }
 /* landscape phones: everything shrinks vertically */
 @media (max-height: 500px) {
-  :root { --gap: 8px; }
-  .quest { width: 250px; padding: 7px 10px 9px; }
-  .quest h1 { font-size: 14px; margin: 3px 0 2px; }
+  :root { --gap: 8px; --topbar-h: 42px; --panel-w: 250px; --sp-3: 8px; }
+  .brand { font-size: 16px; }
+  .topbar .btn.small { padding-top: 3px; padding-bottom: 3px; }
+  .panel-head { padding-top: 5px; padding-bottom: 5px; }
   .quest-line { font-size: 12px; margin-bottom: 6px; }
+  .mission .summary { margin-bottom: 6px; }
+  .agents .panel-body { grid-template-columns: 1fr 1fr; gap: var(--sp-1); }
+  .agent-line, .agent-dot { display: none; }
+  .agent-card { grid-template-columns: 1fr; }
+  .top-right .minimap { width: 90px !important; height: 90px !important; }
   .hotbar { bottom: calc(8px + var(--sa-b)); }
   .slot { width: 76px; padding: 5px 4px; }
   .slot small { display: none; }
@@ -494,7 +564,7 @@ kbd {
   .dialog { bottom: 8px; max-height: calc(100vh - 16px); overflow: auto; }
   .log { display: none; }
   .feed { display: none; }
-  .toast { top: calc(8px + var(--sa-t)); left: auto; right: 120px; transform: none; width: 340px; animation: none; }
+  .toast { top: var(--below-bar); left: auto; right: 120px; transform: none; width: 340px; animation: none; }
   .banner { top: 50%; }
   .start { place-items: start center; }
 }
@@ -503,7 +573,6 @@ kbd {
 }
 
 /* ---------- account / live mode ---------- */
-.live-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 2px dashed #d9d3ea; }
 .btn.live { background: #bbf7d0; }
 .who { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; min-width: 0; }
 .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }

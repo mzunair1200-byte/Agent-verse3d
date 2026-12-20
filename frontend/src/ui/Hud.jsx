@@ -2,24 +2,24 @@
 // Each piece subscribes only to the bit of the store it needs, so a change
 // in one agent does not re-render the whole HUD.
 import { useEffect } from 'react';
-import { useChat } from '../chat/useChat.js';
 import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
 import { describe } from '../events/schema.js';
 import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import Minimap from './Minimap.jsx';
-import { useAuth } from '../auth/useAuth.js';
-import { disconnectRun } from '../events/socket.js';
-import { useSettings } from '../store/useSettings.js';
-import { useHistory } from '../store/useHistory.js';
+import TopBar from './TopBar.jsx';
+import AgentsPanel from './AgentsPanel.jsx';
+import Panel from './Panel.jsx';
 
 export default function Hud() {
   const started = useRun((s) => s.started);
   if (!started) return null;
   return (
     <div className="hud">
+      <TopBar />
       <div className="left-col">
-        <QuestCard />
+        <MissionCard />
+        <AgentsPanel />
         {!IS_TOUCH && <Feed />}
       </div>
       <TopRight />
@@ -31,8 +31,8 @@ export default function Hud() {
   );
 }
 
-// Top-left: what is happening + what you should do next.
-function QuestCard() {
+// What is happening, what you should do next, and the numbers for this run.
+function MissionCard() {
   const task = useRun((s) => s.task);
   const phase = useRun((s) => s.phase);
   const link = useRun((s) => s.link);
@@ -52,14 +52,11 @@ function QuestCard() {
   else quest = 'Walk to the fountain and give the agents a task';
 
   return (
-    <div className="card quest">
-      <div className="quest-top">
-        <span className={`pill ${failed ? 'error' : phase}`}>{failed ? 'FAILED' : phase.toUpperCase()}</span>
-      </div>
-      <h1>{task || 'AgentVerse 3D'}</h1>
-      <p className="quest-line">
-        {quest}
-      </p>
+    <Panel name="mission" title="Mission" className="mission">
+      {/* Only shown on narrow screens, where the top bar has no room for the title. */}
+      {task && <h1>{task}</h1>}
+      <p className="quest-line">{quest}</p>
+      {(phase !== 'idle' || last) && <Summary />}
       {phase !== 'running' && (
         <div className="quest-actions">
           <button className="btn primary small" onClick={openTask}>
@@ -72,59 +69,36 @@ function QuestCard() {
           )}
         </div>
       )}
-      <AccountRow />
-    </div>
+    </Panel>
   );
 }
 
-// Who is logged in. Running agents and chatting need an account.
-function AccountRow() {
-  const user = useAuth((s) => s.user);
-  const { openAuth, logout } = useAuth.getState();
-  const signOut = () => {
-    disconnectRun();
-    useChat.getState().reset();
-    useHistory.getState().reset();
-    logout();
-  };
+// The mission summary strip. Every number comes from the run's events.
+function Summary() {
+  const stats = useRun((s) => s.stats);
+  const t = useRun((s) => s.t);
+  const items = [
+    ['agents', AGENT_IDS.length],
+    ['handoffs', stats.handoffs],
+    ['tools', stats.tools],
+    ['tokens', `${(stats.tokens / 1000).toFixed(1)}k`],
+    ['time', `${Math.round(t)}s`],
+  ];
   return (
-    <div className="live-row">
-      {user ? (
-        <span className="who">
-          <b>{user.username}</b>
-          <button className="link" onClick={useHistory.getState().openHistory}>
-            My runs
-          </button>
-          <button className="link" onClick={signOut}>
-            Log out
-          </button>
-        </span>
-      ) : (
-        <button className="link" onClick={() => openAuth('login')}>
-          Log in
-        </button>
-      )}
-    </div>
+    <dl className="summary">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dd>{value}</dd>
+          <dt>{label}</dt>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 function TopRight() {
-  const night = useSettings((s) => s.night);
   return (
     <div className="top-right">
-      <div className="top-buttons">
-        <button
-          className="btn small menu-btn sky-btn"
-          onClick={useSettings.getState().toggleNight}
-          aria-label={night ? 'Switch to day' : 'Switch to night'}
-          title={night ? 'Day (N)' : 'Night (N)'}
-        >
-          {night ? '☀' : '☾'}
-        </button>
-        <button className="btn small menu-btn" onClick={useSettings.getState().openOptions}>
-          Menu
-        </button>
-      </div>
       <Minimap />
     </div>
   );
@@ -135,8 +109,7 @@ function Feed() {
   const feed = useRun((s) => s.feed);
   if (!feed.length) return null;
   return (
-    <div className="card feed">
-      <h3>Event feed</h3>
+    <Panel name="feed" title="Event feed" className="feed">
       {feed.map((f) => (
         <div key={f.id} className="feed-row">
           <i style={{ background: f.color }} />
@@ -144,7 +117,7 @@ function Feed() {
           <span>{f.text}</span>
         </div>
       ))}
-    </div>
+    </Panel>
   );
 }
 
