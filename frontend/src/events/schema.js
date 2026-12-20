@@ -26,6 +26,8 @@ export const EVENT_TYPES = [
 ];
 
 const name = (id) => AGENTS[id]?.name ?? id;
+// "groq.chat" is how the backend labels a plain model call: say it in everyday words.
+export const toolName = (tool) => (tool === 'groq.chat' ? 'the language model' : tool ?? 'a tool');
 
 // A run that ends without a report did not succeed (the backend's run history uses the same rule).
 // (A saved run drops the report text and keeps `ok` instead.)
@@ -37,7 +39,7 @@ export function describe(ev) {
     case 'run_start': return 'Run started';
     case 'agent_start': return `${name(ev.agent)} started working`;
     case 'thinking': return `${name(ev.agent)} is thinking`;
-    case 'tool_call': return `${name(ev.agent)} is using ${ev.tool?.name ?? 'a tool'}`;
+    case 'tool_call': return `${name(ev.agent)} is using ${toolName(ev.tool?.name)}`;
     case 'tool_result': return `${name(ev.agent)} got a result`;
     case 'error': return `${name(ev.agent)} hit an error`;
     case 'agent_done': return `${name(ev.agent)} finished`;
@@ -95,7 +97,7 @@ export function timelineRows(events, live) {
     else if (ev.type === 'error') {
       close(`tool:${ev.agent}`, 'error');
       close(`agent:${ev.agent}`, 'error');
-    } else if (ev.type === 'run_done') close('run', row.state);
+    } else if (ev.type === 'run_done') close('run', 'ok'); // a failure is shown on this row, not on "Run started"
     return row;
   });
   if (!live) for (const row of open.values()) row.state = 'stopped';

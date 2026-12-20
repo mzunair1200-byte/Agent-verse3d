@@ -3,13 +3,14 @@
 // in one agent does not re-render the whole HUD.
 import { useEffect } from 'react';
 import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
-import { describe } from '../events/schema.js';
+import { describe, toolName } from '../events/schema.js';
 import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import Minimap from './Minimap.jsx';
 import TopBar from './TopBar.jsx';
 import AgentsPanel from './AgentsPanel.jsx';
 import Panel from './Panel.jsx';
+import Analytics from './Analytics.jsx';
 import { MissionTimeline, TimelineButton } from './Timeline.jsx';
 
 export default function Hud() {
@@ -122,7 +123,7 @@ function Toast() {
       <div className="toast-icon">!</div>
       <div className="toast-body">
         <b>
-          {a.name} hit an error{toast.tool ? ` in ${toast.tool}` : ''}
+          {a.name} hit an error{toast.tool ? ` in ${toolName(toast.tool)}` : ''}
         </b>
         <code>{toast.text}</code>
         <small>The {a.place.toLowerCase()} is on fire and the run has stopped.</small>
@@ -146,12 +147,13 @@ function Banner() {
   const open = useRun((s) => s.banner);
   const closeBanner = useRun((s) => s.closeBanner);
   const failed = useRun((s) => s.failed);
-  const stats = useRun((s) => s.stats);
-  const t = useRun((s) => s.t);
+  const events = useRun((s) => s.timeline);
   const openTask = useRun((s) => s.openTask);
   const showReport = useRun((s) => s.showReport);
   const liveReport = useRun((s) => s.liveReport);
   const dialog = useRun((s) => s.dialog);
+  // What went wrong, if anything: the card has to say why the run stopped.
+  const problem = failed ? events.find((e) => e.type === 'error')?.text : null;
   if (!open || dialog) return null;
   return (
     <div className="card banner">
@@ -159,13 +161,8 @@ function Banner() {
         X
       </button>
       <div className="banner-title">{failed ? 'Run stopped' : 'Run complete!'}</div>
-      <div className="stats">
-        <span><b>{stats.handoffs}</b> handoffs</span>
-        <span><b>{stats.tools}</b> tool calls</span>
-        <span><b>{stats.errors}</b> {stats.errors === 1 ? 'error' : 'errors'}</span>
-        <span><b>{(stats.tokens / 1000).toFixed(1)}k</b> tokens</span>
-        <span><b>{Math.round(t)}s</b></span>
-      </div>
+      {problem && <p className="banner-why">{problem}</p>}
+      <Analytics events={events} />
       <div className="row">
         {liveReport && (
           <button className="btn primary" onClick={() => showReport(true)}>

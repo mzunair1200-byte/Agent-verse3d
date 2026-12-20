@@ -23,6 +23,7 @@ const freshRun = () => ({
   t: 0, // seconds since the run started (from the latest event)
   agents: freshAgents(),
   timeline: [], // every event of this run, in order (ui/Timeline.jsx)
+  startedAt: null, // when this run began (shown on the report)
   last: null, // most recent event
   toast: null, // error pop-up
   stats: { handoffs: 0, tools: 0, errors: 0, tokens: 0 },
@@ -94,6 +95,7 @@ const draftOf = (s) => ({
   agents: { ...s.agents },
   stats: { ...s.stats },
   timeline: s.timeline,
+  startedAt: s.startedAt,
   last: s.last,
   toast: s.toast,
   liveReport: s.liveReport,
@@ -129,7 +131,7 @@ export const useRun = create((set, get) => ({
   },
   closeTask: () => set({ taskOpen: false }),
   // The task was sent: clear the last run and wait for the first event.
-  beginTask: (task) => set({ ...freshRun(), task, phase: 'running', taskOpen: false }),
+  beginTask: (task) => set({ ...freshRun(), task, phase: 'running', taskOpen: false, startedAt: Date.now() }),
   // The connection failed before the run could start (or dropped during it).
   abortRun: (link, notice = '') => set({ phase: 'idle', link, notice }),
   // Logged out: forget the run completely.
@@ -139,7 +141,7 @@ export const useRun = create((set, get) => ({
   ingest: (ev) => {
     const s = get();
     const d = draftOf(s);
-    if (ev.type === 'run_start') Object.assign(d, freshRun(), { agents: freshAgents(), stats: freshRun().stats });
+    if (ev.type === 'run_start') Object.assign(d, freshRun(), { agents: freshAgents(), stats: freshRun().stats, startedAt: s.startedAt ?? Date.now() });
     d.t = ev.t ?? s.t;
     if (d.phase === 'idle' || d.phase === 'done') d.phase = 'running';
     applyEvent(d, ev);

@@ -4,9 +4,11 @@
 //   --- dividers, > quotes, ``` code blocks, and inline **bold**, *italic*,
 //   `code` and [links](url).
 // It builds React elements (never raw HTML), so model output can't inject markup.
+import { useState } from 'react';
 import { useRun } from '../store/useRun.js';
 import { useHistory } from '../store/useHistory.js';
 import { TimelineList } from './Timeline.jsx';
+import Analytics from './Analytics.jsx';
 
 // ---------- inline formatting ----------
 // One regex finds the next inline token. Order matters: code first (its
@@ -146,42 +148,120 @@ function renderMarkdown(md) {
   return out;
 }
 
+// ---------- export ----------
+// navigator.clipboard only exists on https and localhost, so a phone on the LAN
+// needs the old select-and-copy way.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement('textarea');
+    box.value = text;
+    document.body.appendChild(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    return ok;
+  }
+}
+
+function download(text, title) {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: `${slug || 'report'}.md` });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const STATUS = { done: 'Done', error: 'Failed', stopped: 'Stopped', running: 'Running' };
+
 // Two ways in: the report of the run that just finished, or an old run picked
 // in "My runs". An old run is shown on top (it was opened from the history panel).
 export default function ReportModal() {
   const open = useRun((s) => s.report);
   const liveReport = useRun((s) => s.liveReport);
+  const liveTask = useRun((s) => s.task);
+  const liveEvents = useRun((s) => s.timeline);
+  const liveFailed = useRun((s) => s.failed);
+  const startedAt = useRun((s) => s.startedAt);
   const showReport = useRun((s) => s.showReport);
   const viewing = useHistory((s) => s.viewing);
   const closeView = useHistory((s) => s.closeView);
 
   if (viewing) {
-    const body = viewing.report || `_This run has no report._\n\n${viewing.error ? `> ${viewing.error}` : ''}`;
     return (
-      <ReportView task={viewing.task} markdown={body} events={viewing.events} openTimeline={!viewing.report} onClose={closeView} />
+      <ReportView
+        task={viewing.task}
+        status={viewing.status}
+        date={viewing.created_at}
+        report={viewing.report}
+        error={viewing.error}
+        events={viewing.events}
+        openTimeline={!viewing.report}
+        onClose={closeView}
+      />
     );
   }
   if (!open) return null;
-  return <ReportView markdown={liveReport} onClose={() => showReport(false)} />;
+  return (
+    <ReportView
+      task={liveTask}
+      status={liveFailed ? 'error' : 'done'}
+      date={startedAt}
+      report={liveReport}
+      events={liveEvents}
+      onClose={() => showReport(false)}
+    />
+  );
 }
 
-function ReportView({ task, markdown, events, openTimeline, onClose }) {
+function ReportView({ task, status, date, report, error, events, openTimeline, onClose }) {
+  const [copied, setCopied] = useState('');
+  const body = report || `_This run has no report._\n\n${error ? `> ${error}` : ''}`;
+  const copy = async () => {
+    setCopied((await copyText(report)) ? 'Copied' : 'Copy failed');
+    setTimeout(() => setCopied(''), 2000);
+  };
+
   return (
-    <div className="modal-bg" onClick={onClose}>
-      <div className="card modal" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-bg report-bg" onClick={onClose}>
+      <div className="card modal report" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Report">
         <div className="modal-head">
-          <span className="file" title={task}>{task ? `report.md · ${task}` : 'report.md'}</span>
-          <button className="btn icon" onClick={onClose} aria-label="Close">
+          <div className="report-title">
+            <h1>{task || 'Report'}</h1>
+            <p>
+              <span className={`pill ${status}`}>{STATUS[status] ?? status}</span>
+              {date && new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+            </p>
+          </div>
+          <button className="btn icon no-print" onClick={onClose} aria-label="Close">
             X
           </button>
         </div>
-        {events?.length > 0 && (
-          <details className="run-timeline" open={openTimeline}>
-            <summary>Timeline ({events.length} steps)</summary>
-            <TimelineList events={events} />
-          </details>
+        {report && (
+          <div className="report-actions no-print">
+            <button className="btn small primary" onClick={copy}>
+              {copied || 'Copy'}
+            </button>
+            <button className="btn small" onClick={() => download(report, task || 'report')}>
+              Download .md
+            </button>
+            <button className="btn small" onClick={() => window.print()}>
+              Print / PDF
+            </button>
+          </div>
         )}
-        <div className="md">{renderMarkdown(markdown)}</div>
+        {events?.length > 0 && (
+          <div className="report-extra no-print">
+            <Analytics events={events} />
+            <details className="run-timeline" open={openTimeline}>
+              <summary>Timeline ({events.length} steps)</summary>
+              <TimelineList events={events} />
+            </details>
+          </div>
+        )}
+        <div className="md">{renderMarkdown(body)}</div>
       </div>
     </div>
   );

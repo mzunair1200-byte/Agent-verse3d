@@ -44,10 +44,10 @@ export default function TaskModal() {
         </button>
         <h2>What should the agents work on?</h2>
         <p className="task-hint">Ask for anything: a plan, a comparison, an explanation or a short report.</p>
-        <div className="missions">
+        <div className="templates">
           {MISSIONS.map((m) => (
-            <button type="button" key={m.id} className="mission" onClick={() => pick(m)}>
-              <span className="mission-icon" aria-hidden="true">{m.icon}</span>
+            <button type="button" key={m.id} className="template" onClick={() => pick(m)}>
+              <span className="template-icon" aria-hidden="true">{m.icon}</span>
               <b>{m.title}</b>
               <small>{m.blurb}</small>
             </button>
