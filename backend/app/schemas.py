@@ -61,7 +61,8 @@ class RunSummary(BaseModel):
 
 
 class RunOut(RunSummary):
-    """A single run, with its report."""
+    """A single run, with its report and saved events."""
 
     report: str
     error: str | None
+    events: list[dict]

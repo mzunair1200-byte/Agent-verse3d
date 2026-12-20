@@ -28,9 +28,10 @@ export const EVENT_TYPES = [
 const name = (id) => AGENTS[id]?.name ?? id;
 
 // A run that ends without a report did not succeed (the backend's run history uses the same rule).
-export const runFailed = (ev) => ev.type === 'run_done' && !ev.report;
+// (A saved run drops the report text and keeps `ok` instead.)
+export const runFailed = (ev) => ev.type === 'run_done' && !ev.report && !ev.ok;
 
-// One short human sentence per event, used by the feed and the quest card.
+// One short human sentence per event, used by the timeline and the quest card.
 export function describe(ev) {
   switch (ev.type) {
     case 'run_start': return 'Run started';
@@ -50,10 +51,53 @@ export function describe(ev) {
   }
 }
 
-// Colour for the feed dot: the agent's colour, red for errors.
+// Colour for the timeline dot: the agent's colour, red for errors.
 export function eventColor(ev) {
   if (ev.type === 'error') return '#ef4444';
   if (ev.type === 'run_done') return runFailed(ev) ? '#ef4444' : '#22c55e';
   if (ev.type === 'review') return ev.verdict === 'approve' ? '#22c55e' : '#f59e0b';
   return AGENTS[ev.agent ?? ev.from]?.color ?? '#2b2440';
+}
+
+const ICONS = {
+  run_start: '▶️', agent_start: '⚡', thinking: '💭', tool_call: '🔧', tool_result: '📥',
+  error: '⚠️', agent_done: '✅', handoff: '✈️', review: '🔍', run_done: '🏁',
+};
+
+// Turns a run's events into timeline rows. A step that starts something (a run, an
+// agent, a tool) is "running" until the event that ends it arrives. In a run that
+// is over (`live` false), whatever never ended shows as "stopped".
+export function timelineRows(events, live) {
+  const open = new Map(); // key ("run", "agent:x", "tool:x") -> the row still running
+  const close = (key, state) => {
+    const row = open.get(key);
+    if (row) row.state = state;
+    open.delete(key);
+  };
+  const rows = events.map((ev) => {
+    const row = {
+      icon: ICONS[ev.type] ?? '•',
+      text: ev.type === 'handoff' ? `${name(ev.from)} → ${name(ev.to)} (${ev.payload?.file ?? 'work'})` : describe(ev),
+      detail: ev.text ?? '',
+      color: eventColor(ev),
+      t: ev.t ?? 0,
+      state: ev.type === 'error' || runFailed(ev) ? 'error' : 'ok',
+    };
+    const start = (key) => {
+      row.state = 'running';
+      open.set(key, row);
+    };
+    if (ev.type === 'run_start') start('run');
+    else if (ev.type === 'agent_start') start(`agent:${ev.agent}`);
+    else if (ev.type === 'tool_call') start(`tool:${ev.agent}`);
+    else if (ev.type === 'tool_result') close(`tool:${ev.agent}`, 'ok');
+    else if (ev.type === 'agent_done') close(`agent:${ev.agent}`, 'ok');
+    else if (ev.type === 'error') {
+      close(`tool:${ev.agent}`, 'error');
+      close(`agent:${ev.agent}`, 'error');
+    } else if (ev.type === 'run_done') close('run', row.state);
+    return row;
+  });
+  if (!live) for (const row of open.values()) row.state = 'stopped';
+  return rows;
 }

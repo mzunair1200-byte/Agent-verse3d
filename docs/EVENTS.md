@@ -58,3 +58,8 @@ The backend runner is `backend/app/runner.py` (LangGraph): planner → researche
 tool) → writer → review by the planner. If the planner asks for changes the draft goes back to the writer, at
 most twice (`MAX_REVISIONS`); no new review round starts after 150 s (`REVIEW_DEADLINE`). Tools in `tool_call`:
 `web_search` (researcher), `calculator` (analyst, see `backend/app/tools.py`), `groq.chat` (a plain model call).
+
+## Saved events
+
+Every run's events are stored (`run_events` table, at most 400 per run, `text` cut to 300 characters) and returned as
+`events` by `GET /runs/{id}`. A saved `run_done` has no `report` (it is on the run itself); it has `ok: true/false` instead.

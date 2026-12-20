@@ -3,24 +3,43 @@
 Simple version: when a run starts we add a row with status "running". Every event
 the runner streams also passes through a Recorder, which keeps a running total of
 tokens and notices the end (`run_done`) or a failure (`error`). When the run is over
-the row is updated once with the final status and report.
+the row is updated once with the final status and report, and the events are saved
+with it (trimmed, at most MAX_EVENTS) so an old run can show its timeline.
 
 The Recorder opens a short database session for each write instead of holding one
 for the whole run, so a slow run never keeps the database busy.
 """
+import json
 import time
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import update
 
 from .db import SessionLocal
-from .models import Run
+from .models import Run, RunEvent
+
+MAX_EVENTS = 400  # per run
+MAX_EVENT_TEXT = 300
+
+
+def trimmed(event: dict) -> dict:
+    """The small copy of an event that goes into the database.
+
+    The report is already stored on the run, so `run_done` only keeps `ok`: did it have one?
+    """
+    small = {k: v for k, v in event.items() if k != "report"}
+    if isinstance(small.get("text"), str):
+        small["text"] = small["text"][:MAX_EVENT_TEXT]
+    if small.get("type") == "run_done":
+        small["ok"] = bool(event.get("report"))
+    return small
 
 
 class Recorder:
     def __init__(self, user_id: int, task: str) -> None:
         self.started = time.monotonic()
         self.tokens = 0
+        self.events: list[dict] = []
         self.error: str | None = None
         self.report = ""
         self.ended: str | None = None  # final status, once known
@@ -34,6 +53,10 @@ class Recorder:
         """Look at one streamed event and remember what matters for the history."""
         self.tokens += int(event.get("tokens") or 0)
         kind = event.get("type")
+        if len(self.events) < MAX_EVENTS:
+            self.events.append(trimmed(event))
+        elif kind == "run_done":
+            self.events[-1] = trimmed(event)  # the ending matters more than the last step before it
         if kind == "error" and self.error is None:
             self.error = str(event.get("text") or "Unknown error")
         elif kind == "run_done":
@@ -59,6 +82,9 @@ class Recorder:
                     seconds=round(time.monotonic() - self.started, 2),
                     finished_at=datetime.now(timezone.utc),
                 )
+            )
+            db.add_all(
+                RunEvent(run_id=self.run_id, seq=i, data=json.dumps(e)) for i, e in enumerate(self.events)
             )
             db.commit()
 

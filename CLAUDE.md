@@ -176,7 +176,7 @@ frontend/
     world/reveal.js       the opening: only the plaza at first, then the island grows and the buildings rise
     world/systems.js      per-frame systems: player, props (push/stand/respawn), nature sway, zones, station animation, follow camera
     world/Game.jsx        R3F bridge: useFrame loop, bus subscriptions, pointer tap/pinch/wheel, Html labels
-    ui/Hud.jsx            lays out the HUD: mission card + summary strip, minimap, event feed (desktop), error toast, done banner, talk prompt, hotbar
+    ui/Hud.jsx            lays out the HUD: mission card + summary strip, minimap, timeline, error toast, done banner, talk prompt, hotbar
     ui/TopBar.jsx         logo, run status, mission title, account, day/night, menu (collapsible)
     ui/AgentsPanel.jsx    one card per agent; click = fast travel, click again in the yard = dialog
     ui/Panel.jsx          collapsible HUD card (folded state in useSettings.collapsed)
@@ -203,7 +203,7 @@ frontend/public/models/   exported .glb files: robots/<agent>.glb, player.glb, b
 backend/
   app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
   app/config.py           settings from env / backend/.env; secret key auto-generated to .secret_key
-  app/db.py, models.py    SQLAlchemy + SQLite, User and Run tables
+  app/db.py, models.py    SQLAlchemy + SQLite, User, Run and RunEvent tables (events saved per run, max 400)
   app/schemas.py          request/response models (validation)
   app/security.py         bcrypt hashing, JWT create/verify
   app/deps.py             get_current_user (Bearer), user_from_token, open_socket (WebSocket login + Origin check)
@@ -246,7 +246,8 @@ Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `
 `docs/PLAN.md` is the plan for the UI/UX and presentation upgrade (command-centre HUD, mission templates,
 agent inspector, saved events + timeline, report screen + analytics, presentation mode + recorded demo).
 Work through its phases in order, one commit per phase, and stop after each phase for the user to test.
-Phases 1 (command-centre HUD), 2 (mission templates) and 3 (agent inspector) are built; phases 4-7 are not started.
+Phases 1 (command-centre HUD), 2 (mission templates), 3 (agent inspector) and 4 (saved events + timeline) are built;
+phases 5-7 are not started.
 
 ## Status
 

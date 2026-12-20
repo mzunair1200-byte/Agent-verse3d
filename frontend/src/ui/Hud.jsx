@@ -10,6 +10,7 @@ import Minimap from './Minimap.jsx';
 import TopBar from './TopBar.jsx';
 import AgentsPanel from './AgentsPanel.jsx';
 import Panel from './Panel.jsx';
+import { MissionTimeline, TimelineButton } from './Timeline.jsx';
 
 export default function Hud() {
   const started = useRun((s) => s.started);
@@ -20,7 +21,7 @@ export default function Hud() {
       <div className="left-col">
         <MissionCard />
         <AgentsPanel />
-        {!IS_TOUCH && <Feed />}
+        <MissionTimeline />
       </div>
       <TopRight />
       <Toast />
@@ -57,6 +58,7 @@ function MissionCard() {
       {task && <h1>{task}</h1>}
       <p className="quest-line">{quest}</p>
       {(phase !== 'idle' || last) && <Summary />}
+      <TimelineButton />
       {phase !== 'running' && (
         <div className="quest-actions">
           <button className="btn primary small" onClick={openTask}>
@@ -101,23 +103,6 @@ function TopRight() {
     <div className="top-right">
       <Minimap />
     </div>
-  );
-}
-
-// Left column on desktop: the latest events, newest at the bottom.
-function Feed() {
-  const feed = useRun((s) => s.feed);
-  if (!feed.length) return null;
-  return (
-    <Panel name="feed" title="Event feed" className="feed">
-      {feed.map((f) => (
-        <div key={f.id} className="feed-row">
-          <i style={{ background: f.color }} />
-          <span className="feed-t">{f.t.toFixed(1)}s</span>
-          <span>{f.text}</span>
-        </div>
-      ))}
-    </Panel>
   );
 }
 

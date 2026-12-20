@@ -39,3 +39,14 @@ class Run(Base):
     seconds: Mapped[float] = mapped_column(Float, default=0.0)  # how long the run took
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RunEvent(Base):
+    """One saved event of a run, for the timeline. Its own table, so old databases need no migration."""
+
+    __tablename__ = "run_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)  # order inside the run
+    data: Mapped[str] = mapped_column(Text)  # the event as JSON

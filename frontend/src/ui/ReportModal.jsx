@@ -6,6 +6,7 @@
 // It builds React elements (never raw HTML), so model output can't inject markup.
 import { useRun } from '../store/useRun.js';
 import { useHistory } from '../store/useHistory.js';
+import { TimelineList } from './Timeline.jsx';
 
 // ---------- inline formatting ----------
 // One regex finds the next inline token. Order matters: code first (its
@@ -156,13 +157,15 @@ export default function ReportModal() {
 
   if (viewing) {
     const body = viewing.report || `_This run has no report._\n\n${viewing.error ? `> ${viewing.error}` : ''}`;
-    return <ReportView task={viewing.task} markdown={body} onClose={closeView} />;
+    return (
+      <ReportView task={viewing.task} markdown={body} events={viewing.events} openTimeline={!viewing.report} onClose={closeView} />
+    );
   }
   if (!open) return null;
   return <ReportView markdown={liveReport} onClose={() => showReport(false)} />;
 }
 
-function ReportView({ task, markdown, onClose }) {
+function ReportView({ task, markdown, events, openTimeline, onClose }) {
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="card modal" onClick={(e) => e.stopPropagation()}>
@@ -172,6 +175,12 @@ function ReportView({ task, markdown, onClose }) {
             X
           </button>
         </div>
+        {events?.length > 0 && (
+          <details className="run-timeline" open={openTimeline}>
+            <summary>Timeline ({events.length} steps)</summary>
+            <TimelineList events={events} />
+          </details>
+        )}
         <div className="md">{renderMarkdown(markdown)}</div>
       </div>
     </div>

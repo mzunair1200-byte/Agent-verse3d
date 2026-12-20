@@ -8,7 +8,7 @@
 import { create } from 'zustand';
 import { AGENT_IDS } from '../data/agents.js';
 import { useAuth } from '../auth/useAuth.js';
-import { describe, eventColor, runFailed } from '../events/schema.js';
+import { runFailed } from '../events/schema.js';
 import { bus } from '../events/bus.js';
 
 const freshAgents = () =>
@@ -22,7 +22,7 @@ const freshRun = () => ({
   failed: false, // the run ended without a report (an agent hit an error)
   t: 0, // seconds since the run started (from the latest event)
   agents: freshAgents(),
-  feed: [], // latest events for the side feed
+  timeline: [], // every event of this run, in order (ui/Timeline.jsx)
   last: null, // most recent event
   toast: null, // error pop-up
   stats: { handoffs: 0, tools: 0, errors: 0, tokens: 0 },
@@ -30,8 +30,6 @@ const freshRun = () => ({
   version: 14, // shared-state version shown on the fountain
   keys: 7,
 });
-
-let feedId = 0;
 
 // Apply ONE event to a draft copy of the state. Pure bookkeeping, no effects.
 function applyEvent(d, ev) {
@@ -88,14 +86,14 @@ function applyEvent(d, ev) {
   }
   if (a) d.agents[id] = { ...a, at: ev.t ?? d.t }; // `at`: when it last did something
   d.last = ev;
-  d.feed = [...d.feed.slice(-5), { id: ++feedId, t: ev.t ?? d.t, text: describe(ev), color: eventColor(ev) }];
+  d.timeline = [...d.timeline, { ...ev, t: ev.t ?? d.t }];
 }
 
 // Copy only what applyEvent may change, so React sees new objects.
 const draftOf = (s) => ({
   agents: { ...s.agents },
   stats: { ...s.stats },
-  feed: s.feed,
+  timeline: s.timeline,
   last: s.last,
   toast: s.toast,
   liveReport: s.liveReport,

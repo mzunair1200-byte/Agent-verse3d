@@ -6,8 +6,8 @@ from conftest import socket
 
 from app import llm
 from app.db import SessionLocal
-from app.history import Recorder, mark_interrupted
-from app.models import Run
+from app.history import MAX_EVENT_TEXT, MAX_EVENTS, Recorder, mark_interrupted
+from app.models import Run, RunEvent
 
 ALICE = {"username": "alice", "email": "alice@example.com", "password": "correct-horse"}
 BOB = {"username": "bob", "email": "bob@example.com", "password": "battery-staple"}
@@ -115,3 +115,41 @@ def test_cut_off_runs_are_marked_stopped(client):
         run = db.get(Run, rec.run_id)
     assert run.status == "stopped"
     assert "restarted" in run.error
+
+
+def event_rows(run_id: int) -> int:
+    with SessionLocal() as db:
+        return db.query(RunEvent).filter(RunEvent.run_id == run_id).count()
+
+
+def test_events_are_saved_without_the_report_and_deleted_with_the_run(client, fake_llm):
+    h = signup(client, ALICE)
+    live = run_to_end(client, h, "EV market")
+    run_id = live[0]["run_id"]
+
+    saved = client.get(f"/runs/{run_id}", headers=h).json()["events"]
+    assert [e["type"] for e in saved] == [e["type"] for e in live]  # all of them, in order
+    assert "report" not in saved[-1]
+    assert saved[-1]["ok"] is True
+    assert "events" not in client.get("/runs", headers=h).json()[0]  # the list stays small
+
+    bob = signup(client, BOB)
+    assert client.get(f"/runs/{run_id}", headers=bob).status_code == 404
+
+    client.delete(f"/runs/{run_id}", headers=h)
+    assert event_rows(run_id) == 0
+
+
+def test_saved_events_are_capped_and_keep_the_ending(client):
+    h = signup(client, ALICE)
+    rec = Recorder(client.get("/auth/me", headers=h).json()["id"], "very chatty")
+    for _ in range(MAX_EVENTS + 20):
+        rec.see({"type": "thinking", "agent": "writer", "text": "x" * 1000})
+    rec.see({"type": "run_done", "text": "stopped"})
+    rec.finish()
+
+    saved = client.get(f"/runs/{rec.run_id}", headers=h).json()["events"]
+    assert len(saved) == MAX_EVENTS
+    assert len(saved[0]["text"]) == MAX_EVENT_TEXT
+    assert saved[-1]["type"] == "run_done"
+    assert saved[-1]["ok"] is False

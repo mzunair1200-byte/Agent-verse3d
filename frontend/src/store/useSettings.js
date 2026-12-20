@@ -30,8 +30,8 @@ export const useSettings = create((set, get) => ({
   quality: saved.quality ?? (IS_TOUCH ? 'low' : 'high'),
   // Night mode: moonlight, stars, glowing lamps and fireflies (world/daynight.js).
   night: saved.night ?? false,
-  // Which HUD panels are folded away: top bar, mission card, agents, event feed.
-  collapsed: { top: false, mission: false, agents: SMALL_SCREEN, feed: false, ...saved.collapsed },
+  // Which HUD panels are folded away: top bar, mission card, agents, timeline.
+  collapsed: { top: false, mission: false, agents: SMALL_SCREEN, timeline: false, ...saved.collapsed },
   optionsOpen: false,
 
   setSound: (sound) => {
