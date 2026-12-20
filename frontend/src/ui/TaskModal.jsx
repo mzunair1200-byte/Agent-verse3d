@@ -1,15 +1,10 @@
 // "What should the agents work on?": the window that starts a run.
 // Any task works. The four agents (Planner → Researcher → Analyst → Writer) take it from there.
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useRun } from '../store/useRun.js';
 import { submitTask } from '../events/socket.js';
-
-const EXAMPLES = [
-  'Compare solar and wind power for a small town',
-  'Plan a 3-day study schedule for my exams',
-  'Explain how vaccines work to a 10-year-old',
-  'Pros and cons of learning Rust vs Go',
-];
+import { MISSIONS, EXAMPLES } from '../data/missions.js';
 
 export default function TaskModal() {
   const open = useRun((s) => s.taskOpen);
@@ -23,8 +18,21 @@ export default function TaskModal() {
 
   if (!open) return null;
 
+  // A template placeholder still in the text, e.g. "[topic]". Running it like
+  // that would waste a run, so the button waits until it is replaced.
+  const unfilled = MISSIONS.map((m) => m.slot).find((slot) => text.includes(slot));
+
+  // Fill the box with a template and select its placeholder, so typing replaces it.
+  const pick = (mission) => {
+    flushSync(() => setText(mission.prompt)); // the textarea must hold the text before we select in it
+    const start = mission.prompt.indexOf(mission.slot);
+    ref.current.focus();
+    ref.current.setSelectionRange(start, start + mission.slot.length);
+  };
+
   const submit = (e) => {
     e.preventDefault();
+    if (unfilled) return;
     if (submitTask(text)) setText('');
   };
 
@@ -36,6 +44,15 @@ export default function TaskModal() {
         </button>
         <h2>What should the agents work on?</h2>
         <p className="task-hint">Ask for anything: a plan, a comparison, an explanation or a short report.</p>
+        <div className="missions">
+          {MISSIONS.map((m) => (
+            <button type="button" key={m.id} className="mission" onClick={() => pick(m)}>
+              <span className="mission-icon" aria-hidden="true">{m.icon}</span>
+              <b>{m.title}</b>
+              <small>{m.blurb}</small>
+            </button>
+          ))}
+        </div>
         <textarea
           ref={ref}
           value={text}
@@ -56,7 +73,8 @@ export default function TaskModal() {
             </button>
           ))}
         </div>
-        <button className="btn primary" disabled={!text.trim()}>
+        {unfilled && <p className="task-hint">Replace {unfilled} with your own words to run.</p>}
+        <button className="btn primary" disabled={!text.trim() || Boolean(unfilled)}>
           Run the agents
         </button>
       </form>

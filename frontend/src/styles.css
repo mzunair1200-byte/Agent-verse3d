@@ -605,6 +605,17 @@ kbd {
   background: #fff; border: 2px solid var(--ink); border-radius: 12px;
 }
 .task-modal textarea:focus { outline: 3px solid #ffcf3f; }
+.missions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mission { font: inherit; color: var(--ink); background: var(--tint); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; cursor: pointer; text-align: left; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.mission:hover { background: #ffe9a8; }
+.mission b { font-size: 14px; }
+.mission small { grid-column: 2; font-size: 12px; font-weight: 700; color: var(--muted); }
+.mission-icon { grid-row: span 2; font-size: 22px; }
+/* short or narrow screens: smaller cards without the description */
+@media (max-width: 420px), (max-height: 500px) {
+  .mission small { display: none; }
+  .mission-icon { grid-row: auto; font-size: 18px; }
+}
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); background: #f5f2fc; border: 2px solid var(--ink); border-radius: 99px; padding: 4px 11px; cursor: pointer; text-align: left; }
 .chip:hover { background: #ffe9a8; }

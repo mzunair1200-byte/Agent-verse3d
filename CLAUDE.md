@@ -146,6 +146,7 @@ frontend/
     audio/sound.js        all sound effects + music, synthesized; listens to the bus
     events/socket.js      submitTask(): opens /ws/run, sends the task, feeds events to the store
     chat/useChat.js       chat with an agent over /ws/chat (streamed reply)
+    data/missions.js      mission templates (with a [placeholder]) and quick examples for the task window
     ui/TaskModal.jsx      "What should the agents work on?" window
     store/useRun.js       zustand store (phase, task, agents, feed, stats, near/dialog, report, taskOpen)
     input/input.js        shared input object, keyboard hook, IS_TOUCH
@@ -244,7 +245,7 @@ Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `
 `docs/PLAN.md` is the plan for the UI/UX and presentation upgrade (command-centre HUD, mission templates,
 agent inspector, saved events + timeline, report screen + analytics, presentation mode + recorded demo).
 Work through its phases in order, one commit per phase, and stop after each phase for the user to test.
-Phase 1 (command-centre HUD) is built; phases 2-7 are not started.
+Phases 1 (command-centre HUD) and 2 (mission templates) are built; phases 3-7 are not started.
 
 ## Status
 
