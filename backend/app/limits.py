@@ -48,12 +48,14 @@ class Limiter:
 login_by_ip = Limiter(30, 5 * MINUTE)
 login_failures = Limiter(10, 15 * MINUTE)  # per account name, so many IPs can't guess one password
 signup_by_ip = Limiter(5, HOUR)
+# Tries, including refused ones: "that email is taken" must not be askable without end.
+signup_tries_by_ip = Limiter(20, HOUR)
 signup_total = Limiter(50, HOUR)
 runs_by_user = Limiter(settings.runs_per_user, DAY)
 runs_total = Limiter(settings.runs_total, DAY)
 chats_by_user = Limiter(settings.chats_per_user, DAY)
 chats_total = Limiter(settings.chats_total, DAY)
-ALL = (login_by_ip, login_failures, signup_by_ip, signup_total, runs_by_user, runs_total, chats_by_user, chats_total)
+ALL = (login_by_ip, login_failures, signup_by_ip, signup_tries_by_ip, signup_total, runs_by_user, runs_total, chats_by_user, chats_total)
 
 
 def how_long(seconds: float) -> str:

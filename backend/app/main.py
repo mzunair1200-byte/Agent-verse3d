@@ -7,7 +7,7 @@ API docs: http://localhost:8000/docs
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import ON_VERCEL, settings
@@ -33,6 +33,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """For hosts without vercel.json: no type guessing, and never cache tokens or a user's runs."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.url.path.startswith(("/auth", "/runs")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 app.include_router(auth.router)
 app.include_router(live.router)

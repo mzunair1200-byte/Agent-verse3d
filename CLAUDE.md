@@ -130,6 +130,9 @@ bad/expired token; the frontend logs out and asks again. Endpoints: `POST /auth/
 Secrets: `backend/.secret_key` is generated on first run (gitignored); settings in `backend/.env` (see `.env.example`).
 The game ignores keyboard input while you type in a form (`input.js`).
 
+Security headers (CSP and others) are set in `vercel.json` `headers`. A new outside script, font, image or API
+address must be added to the CSP there, or the live site blocks it (the Vite dev server sends no CSP).
+
 ## File map
 
 ```

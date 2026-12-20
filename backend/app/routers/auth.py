@@ -20,7 +20,10 @@ def _token_for(user: User) -> TokenOut:
 @router.post("/signup", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
 def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)) -> TokenOut:
     ip = limits.client_ip(request)
-    limits.stop_if_limited((limits.signup_by_ip, ip), (limits.signup_total, limits.EVERYONE))
+    limits.stop_if_limited(
+        (limits.signup_by_ip, ip), (limits.signup_tries_by_ip, ip), (limits.signup_total, limits.EVERYONE)
+    )
+    limits.signup_tries_by_ip.hit(ip)
     email = body.email.lower()
     # Usernames are unique ignoring case ("Zunair" and "zunair" are the same person).
     taken = db.scalar(
