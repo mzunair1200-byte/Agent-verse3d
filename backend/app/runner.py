@@ -137,17 +137,32 @@ def build_graph(emit: Emit, started: float):
     def now() -> float:
         return round(time.monotonic() - started, 2)
 
+    switched_to: dict[str, str] = {}  # agent -> backup model we already told the player about
+
     async def patiently(agent: str, call: Callable[[], Awaitable]):
-        """Do `call()`. If Groq says "too many requests", tell the player, wait, and try again."""
+        """Do `call()`. If Groq says "too many requests", tell the player, wait, and try again.
+
+        llm already moves to a backup model when one model is rate limited, so a wait here
+        only happens when every model is resting. When a backup model answered, the agent
+        says so once, so the player knows why it may sound a little different."""
         for waits in range(MAX_WAITS + 1):
             try:
-                return await call()
+                result = await call()
             except llm.RateLimited as e:
                 if waits == MAX_WAITS or e.wait > MAX_WAIT_SECONDS:
                     raise
                 await emit({"t": now(), "type": "thinking", "agent": agent,
-                            "text": f"Groq's speed limit is reached. Waiting {round(e.wait) + 1} seconds…"})
+                            "text": f"Every AI model is at its limit. Waiting {round(e.wait) + 1} seconds…"})
                 await asyncio.sleep(e.wait + 1)
+                continue
+            used = llm.model_used()
+            if used and used != settings.groq_model and switched_to.get(agent) != used:
+                switched_to[agent] = used
+                await emit({"t": now(), "type": "thinking", "agent": agent,
+                            "text": f"The main AI model hit its limit, so I switched to {used}."})
+            elif used == settings.groq_model:
+                switched_to.pop(agent, None)
+            return result
 
     async def hand_over(agent: str, file: str, to: str | None = None) -> None:
         """This agent is finished: say so, and fly its file to the next one."""

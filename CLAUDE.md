@@ -83,7 +83,7 @@ Local project root on Zunair's Windows laptop: `E:\web semester project\Agent-ve
 #   then copy .env.example to .env and put your GROQ_API_KEY in it; restart after changing .env)
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
-.venv\Scripts\python -m pytest -q                                                    # 71 tests (auth, chat, runner, review loop, calculator, run history, Groq error logging; the LLM is faked, no key needed)
+.venv\Scripts\python -m pytest -q                                                    # 88 tests (auth, chat, runner, review loop, calculator, run history, Groq error logging; the LLM is faked, no key needed)
 
 # frontend
 cd frontend
@@ -235,6 +235,8 @@ backend/
   app/routers/runs.py     /runs history API (list, get, delete; own runs only)
   app/history.py          Recorder: saves a live run as it streams; marks cut-off runs "stopped" on startup
   app/runner.py, llm.py, agents.py   LangGraph workflow, Groq wrapper, agent personas
+                          llm._create() switches to a backup model (AV_GROQ_FALLBACKS) when one is rate limited;
+                          the runner tells the player once per agent (a `thinking` event)
   app/tools.py            the Analyst's safe calculator (Groq function-calling tool)
   tests/                  pytest suite (uses a throwaway DB)
 frontend/src/auth/        api.js (fetch + token storage + runsApi), useAuth.js (zustand login state)

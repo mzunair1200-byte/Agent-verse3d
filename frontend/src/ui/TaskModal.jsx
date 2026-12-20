@@ -69,8 +69,8 @@ export default function TaskModal() {
         />
         <div className="chips">
           {EXAMPLES.map((ex) => (
-            <button type="button" key={ex} className="chip" onClick={() => setText(ex)}>
-              {ex}
+            <button type="button" key={ex.task} className="chip" onClick={() => setText(ex.task)}>
+              {ex.label}
             </button>
           ))}
         </div>

@@ -34,3 +34,12 @@ def socket(client, path, token):
     with client.websocket_connect(path) as ws:
         ws.send_json({"type": "auth", "token": token})
         yield ws
+
+
+@pytest.fixture(autouse=True)
+def _fresh_models():
+    """Every test starts with no Groq model resting or marked as gone."""
+    from app import llm
+    llm.reset_models()
+    yield
+    llm.reset_models()

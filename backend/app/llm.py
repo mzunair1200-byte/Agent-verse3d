@@ -5,11 +5,16 @@ ask for a tool (the Analyst's calculator) instead, `stream()` yields the answer 
 (so chat can show the typing live), and `search()` answers after looking things up on the
 web (Groq runs the search on its side, so no extra API key is needed). All raise `LLMError` with a message that is safe to
 show to the user (it never contains the API key).
+
+Every call goes through `_create()`, which switches to a backup model (settings.groq_fallbacks)
+when a model hits Groq's rate limit.
 """
 import json
 import logging
 import re
+import time
 from collections.abc import AsyncIterator
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from groq import APIConnectionError, APITimeoutError, AsyncGroq, GroqError, RateLimitError
@@ -57,12 +62,12 @@ def _reason(e: Exception) -> tuple[int | None, str]:
     return status, " ".join(message.split())[:500]
 
 
-def _log_error(e: Exception, what: str) -> None:
+def _log_error(e: Exception, what: str, model: str | None = None) -> None:
     """Write WHY Groq refused a request to the server log, so a failed step can be traced.
 
     The API key is never part of it: we log the status code and Groq's message, not the request."""
     status, message = _reason(e)
-    log.warning("Groq %s failed (model=%s, status=%s): %s", what, settings.groq_model, status, message)
+    log.warning("Groq %s failed (model=%s, status=%s): %s", what, model or settings.groq_model, status, message)
 
 
 def _log_if_cut(res, what: str, max_tokens: int) -> None:
@@ -101,24 +106,93 @@ def _our_message(e: Exception) -> str:
     return "Something went wrong while talking to the AI. Try again soon."
 
 
+def _retry_after(e: RateLimitError) -> float:
+    """How long Groq asks us to wait, in seconds (30 if it does not say)."""
+    try:
+        return float(e.response.headers.get("retry-after", 30))
+    except (ValueError, AttributeError):
+        return 30.0
+
+
 def _friendly(e: Exception, what: str = "request") -> LLMError:
     if isinstance(e, RateLimitError):
-        try:
-            return RateLimited(float(e.response.headers.get("retry-after", 30)))
-        except ValueError:
-            return RateLimited(30)
+        return RateLimited(_retry_after(e))
     _log_error(e, what)
     return LLMError(_our_message(e))
 
 
+# ---- Switching models when one is rate limited --------------------------------------------
+# Simple version: Groq gives every model its own speed and daily limits. When the main model
+# says "too many requests", we rest it for as long as Groq asks and send the same request to
+# the next model in the list. Only when every model is resting does the caller have to wait.
+
+_resting: dict[str, float] = {}  # model -> time.monotonic() when it may be used again
+_gone: set[str] = set()  # models Groq no longer offers (skipped until the server restarts)
+_used: ContextVar[str | None] = ContextVar("groq_model_used", default=None)
+
+
+def model_used() -> str | None:
+    """The model that answered the latest call in this run (it may be a backup model)."""
+    return _used.get()
+
+
+def reset_models() -> None:
+    """Forget which models are resting or gone (for tests)."""
+    _resting.clear()
+    _gone.clear()
+
+
+def _models(search: bool = False) -> list[str]:
+    """Models to try, main model first. Web search only works on the gpt-oss models."""
+    names = list(dict.fromkeys([settings.groq_model, *settings.groq_fallbacks]))
+    if search:
+        names = [m for m in names if m.startswith("openai/gpt-oss")]
+    return [m for m in names if m not in _gone]
+
+
+def _is_gone(e: GroqError) -> bool:
+    status, message = _reason(e)
+    text = message.lower()
+    return status == 404 or any(w in text for w in ("decommissioned", "model_not_found", "does not exist"))
+
+
+async def _create(what: str, search: bool = False, **kwargs):
+    """Send one chat request, moving to the next model whenever one is rate limited."""
+    waits: list[float] = []
+    last: GroqError | None = None
+    for model in _models(search):
+        rest = _resting.get(model, 0) - time.monotonic()
+        if rest > 0:
+            waits.append(rest)
+            continue
+        try:
+            res = await _get_client().chat.completions.create(model=model, **kwargs)
+        except RateLimitError as e:
+            wait = _retry_after(e)
+            _resting[model] = time.monotonic() + wait
+            waits.append(wait)
+            log.info("Groq %s: %s is rate limited for %.0fs, trying the next model", what, model, wait)
+            continue
+        except GroqError as e:
+            if not _is_gone(e):
+                _log_error(e, what, model)
+                raise LLMError(_our_message(e)) from e
+            _gone.add(model)
+            _log_error(e, what, model)
+            last = e
+            continue
+        _used.set(model)
+        return res
+    if waits:
+        raise RateLimited(min(waits))
+    if last is not None:
+        raise _friendly(last, what) from last
+    raise LLMError("No AI model is set up. The owner needs to set GROQ_MODEL.")
+
+
 async def complete(messages: list[dict], max_tokens: int = 1200) -> tuple[str, int]:
     """Return (answer text, tokens used)."""
-    try:
-        res = await _get_client().chat.completions.create(
-            model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.5
-        )
-    except GroqError as e:
-        raise _friendly(e, "chat") from e
+    res = await _create("chat", messages=messages, max_tokens=max_tokens, temperature=0.5)
     _log_if_cut(res, "chat", max_tokens)
     tokens = res.usage.total_tokens if res.usage else 0
     return (res.choices[0].message.content or "").strip(), tokens
@@ -144,13 +218,8 @@ async def complete_with_tools(
 
     `tool_choice="none"` keeps the tools in the request (the conversation already holds tool
     calls and results, which need their tool defined) but tells the model to answer in text now."""
-    try:
-        res = await _get_client().chat.completions.create(
-            model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.3,
-            tools=tools, tool_choice=tool_choice,
-        )
-    except GroqError as e:
-        raise _friendly(e, "tool call") from e
+    res = await _create("tool call", messages=messages, max_tokens=max_tokens, temperature=0.3,
+                        tools=tools, tool_choice=tool_choice)
     _log_if_cut(res, "tool call", max_tokens)
     msg = res.choices[0].message
     calls = [
@@ -175,13 +244,8 @@ class SearchResult:
 
 async def search(messages: list[dict], max_tokens: int = 2500) -> SearchResult:
     """Answer using a real web search."""
-    try:
-        res = await _get_client().chat.completions.create(
-            model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.3,
-            reasoning_effort="low", tools=[{"type": "browser_search"}], tool_choice="required",
-        )
-    except GroqError as e:
-        raise _friendly(e, "web search") from e
+    res = await _create("web search", search=True, messages=messages, max_tokens=max_tokens, temperature=0.3,
+                        reasoning_effort="low", tools=[{"type": "browser_search"}], tool_choice="required")
     _log_if_cut(res, "web search", max_tokens)
     msg = res.choices[0].message
     text = (msg.content or "").strip()
@@ -238,10 +302,8 @@ def read_search(text: str, tools: list[dict]) -> tuple[str, list[str], list[dict
 
 async def stream(messages: list[dict], max_tokens: int = 800) -> AsyncIterator[str]:
     """Yield the answer in small text chunks as the model writes it."""
+    resp = await _create("chat stream", messages=messages, max_tokens=max_tokens, temperature=0.7, stream=True)
     try:
-        resp = await _get_client().chat.completions.create(
-            model=settings.groq_model, messages=messages, max_tokens=max_tokens, temperature=0.7, stream=True
-        )
         async for chunk in resp:
             if chunk.choices and chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content

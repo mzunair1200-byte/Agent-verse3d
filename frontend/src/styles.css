@@ -644,16 +644,17 @@ kbd {
 .auth-switch button { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--brand-ink); text-decoration: underline; cursor: pointer; }
 
 /* ---------- task window (starts a run) ---------- */
-.task-modal { position: relative; width: min(520px, calc(100vw - 2 * var(--gap))); padding: var(--pad); display: grid; gap: 10px; max-height: calc(100vh - 2 * var(--gap)); max-height: calc(100svh - 2 * var(--gap)); overflow: auto; }
+/* minmax(0, 1fr): the one column may never grow wider than the window, whatever is inside it */
+.task-modal { position: relative; width: min(520px, calc(100vw - 2 * var(--gap))); padding: var(--pad); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-height: calc(100vh - 2 * var(--gap)); max-height: calc(100svh - 2 * var(--gap)); overflow: auto; }
 .task-modal h2 { margin: 0; font-size: var(--fs-l); padding-right: 44px; }
 .task-modal .close { position: absolute; top: 12px; right: 12px; }
 .task-hint { margin: 0; font-weight: 700; font-size: var(--fs-s); color: var(--muted); }
 .task-modal textarea {
-  width: 100%; resize: none; padding: 10px 12px; font: inherit; font-size: var(--fs-m); font-weight: 700; color: var(--ink);
+  width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; font: inherit; font-size: var(--fs-m); font-weight: 700; color: var(--ink);
   background: #fff; border: 2px solid var(--ink); border-radius: 12px;
 }
-.templates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.template { font: inherit; color: var(--ink); background: var(--tint); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; cursor: pointer; text-align: left; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.templates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.template { font: inherit; color: var(--ink); background: var(--tint); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; cursor: pointer; text-align: left; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; min-width: 0; }
 .template:hover { background: var(--warn-soft); }
 .template b { font-size: var(--fs-s); }
 .template small { grid-column: 2; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
@@ -662,6 +663,11 @@ kbd {
 @media (max-width: 420px), (max-height: 500px) {
   .template small { display: none; }
   .template-icon { grid-row: auto; font-size: var(--fs-m); }
+}
+/* phones held upright: one template per row, so every title fits in full */
+@media (max-width: 420px) {
+  .templates { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .template { padding: 6px 10px; }
 }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font: inherit; font-size: var(--fs-s); font-weight: 700; color: var(--ink); background: var(--tint); border: 2px solid var(--ink); border-radius: 99px; padding: 4px 11px; cursor: pointer; text-align: left; }

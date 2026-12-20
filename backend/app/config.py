@@ -73,6 +73,9 @@ class Settings:
     # just tell you the key is missing.
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    # Backup models, tried in order when the main one hits Groq's rate limit. Groq counts its
+    # limits per model, so a model that has not been used much yet usually still has room.
+    groq_fallbacks: tuple[str, ...] = ()
     # Daily limits (0 = no limit). Everyone shares one Groq key, and a free account allows about
     # 100 requests a day: a run uses 4 or more, a chat message 1.
     runs_per_user: int = 5
@@ -81,6 +84,16 @@ class Settings:
     chats_total: int = 40
     jwt_algorithm: str = "HS256"
 
+
+
+# Tried in this order after AV_GROQ_MODEL. Each has its own Groq limits. A model Groq no longer
+# offers is skipped by itself (and logged), so a stale name here never breaks a run.
+DEFAULT_FALLBACKS = (
+    "openai/gpt-oss-20b",
+    "llama-3.3-70b-versatile",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "llama-3.1-8b-instant",
+)
 
 _load_dotenv()
 settings = Settings(
@@ -91,6 +104,9 @@ settings = Settings(
     or r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$",
     groq_api_key=os.environ.get("GROQ_API_KEY", "").strip(),
     groq_model=os.environ.get("AV_GROQ_MODEL") or "openai/gpt-oss-120b",
+    groq_fallbacks=tuple(
+        m.strip() for m in (os.environ.get("AV_GROQ_FALLBACKS") or ",".join(DEFAULT_FALLBACKS)).split(",") if m.strip()
+    ),
     runs_per_user=_number("AV_RUNS_PER_USER", 5),
     runs_total=_number("AV_RUNS_TOTAL", 15),
     chats_per_user=_number("AV_CHATS_PER_USER", 15),

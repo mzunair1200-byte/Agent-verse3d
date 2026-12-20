@@ -37,7 +37,8 @@ export const MISSIONS = [
 ];
 
 // Quick ready-to-run tasks, for when there is nothing to fill in.
+// `label` is short so the chip fits on a small phone; tapping it fills in the full `task`.
 export const EXAMPLES = [
-  'Compare solar and wind power for a small town',
-  'Plan a 3-day study schedule for my exams',
+  { label: 'Solar vs wind for a small town', task: 'Compare solar and wind power for a small town' },
+  { label: 'A 3-day exam study plan', task: 'Plan a 3-day study schedule for my exams' },
 ];
