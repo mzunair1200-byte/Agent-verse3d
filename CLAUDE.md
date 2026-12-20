@@ -236,6 +236,12 @@ Types: `run_start`, `agent_start`, `thinking`, `tool_call`, `tool_result`, `erro
 `run_done` (optional `report` Markdown).
 Client -> server: `{ "type": "start", "task": "..." }` on `/ws/run`. Chat uses `/ws/chat` (see `routers/chat.py`).
 
+## Current work order
+
+`docs/PLAN.md` is the plan for the UI/UX and presentation upgrade (command-centre HUD, mission templates,
+agent inspector, saved events + timeline, report screen + analytics, presentation mode + recorded demo).
+Work through its phases in order, one commit per phase, and stop after each phase for the user to test.
+
 ## Status
 
 Done:
