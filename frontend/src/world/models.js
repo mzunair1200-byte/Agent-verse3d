@@ -24,6 +24,7 @@
 //   - Animations: one AnimationMixer per robot. Clip names end with the status
 //     (Analyst_Thinking -> Thinking); switching status cross-fades between clips.
 import * as THREE from 'three';
+import { trackAsset } from '../store/useLoad.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS } from '../data/models.js';
@@ -48,8 +49,21 @@ const loader = new GLTFLoader();
 
 /** Download a model; on failure just warn (the code-made version stays). */
 function load(path, what, onLoad) {
-  loader.load(`${import.meta.env.BASE_URL}${path}`, onLoad, undefined, (err) =>
-    console.warn(`Could not load ${path}; keeping the built-in ${what}.`, err),
+  const finished = trackAsset(what); // the loading screen counts these
+  loader.load(
+    `${import.meta.env.BASE_URL}${path}`,
+    (gltf) => {
+      try {
+        onLoad(gltf);
+      } finally {
+        finished();
+      }
+    },
+    undefined,
+    (err) => {
+      console.warn(`Could not load ${path}; keeping the built-in ${what}.`, err);
+      finished();
+    },
   );
 }
 

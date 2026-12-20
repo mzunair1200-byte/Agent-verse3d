@@ -8,6 +8,7 @@ import { useChat } from '../chat/useChat.js';
 import { AGENTS, STATUS_LABEL } from '../data/agents.js';
 import { useRun } from '../store/useRun.js';
 import { IS_TOUCH } from '../input/input.js';
+import { AgentLogo } from './Logo.jsx';
 
 // Reveal `text` a few characters at a time; restarts when the text changes.
 function useTypewriter(text, speed = 28) {
@@ -126,10 +127,7 @@ export default function Dialog() {
   return (
     <div className="dialog card" style={{ '--c': a.color }} role="dialog" aria-label={`${a.name} dialog`}>
       <div className="dlg-head">
-        <div className="avatar">
-          <i />
-          <i />
-        </div>
+        <AgentLogo id={id} size={46} className="avatar" />
         <div className="dlg-name">
           <b>{a.name}</b>
           <small>{a.role}</small>

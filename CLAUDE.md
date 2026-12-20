@@ -146,7 +146,10 @@ frontend/
     data/agents.js        AGENTS, AGENT_IDS, STATUS_LABEL
     events/schema.js      event types, describe(ev) (one sentence per event), eventColor(ev)
     events/bus.js         tiny pub/sub for one-off effects
-    audio/sound.js        all sound effects + music, synthesized; listens to the bus
+    audio/sound.js        connects sound to the game: listens to the bus and the stores, starts on the first click
+    audio/engine.js       volume knobs, compressor, shared reverb room, noise helper (no game knowledge)
+    audio/music.js        the lo-fi loop: pad, bass, swung drums, plucked lead + echo (Am9 Fmaj7 Cmaj7 G6, 88 BPM)
+    audio/sfx.js          effects: FM bells, blips, whooshes, a jingle per agent, per-tool sounds
     events/socket.js      submitTask(): opens /ws/run, sends the task, feeds events to the store
     chat/useChat.js       chat with an agent over /ws/chat (streamed reply)
     data/missions.js      mission templates (with a [placeholder]) and quick examples for the task window
@@ -188,6 +191,10 @@ frontend/
     ui/Minimap.jsx        canvas minimap (rotated to match the camera)
     ui/Joystick.jsx       touch joystick + jump button
     ui/StartScreen.jsx    title screen with controls
+    ui/LoadingScreen.jsx  loading screen over the island: orbiting agent badges light up as robots really load
+    ui/Logo.jsx           <BrandMark/>, <Wordmark/>, <AgentLogo id/> (React wrappers)
+    ui/logoSvg.js         the logo drawings as SVG text: main island mark + one badge per agent (own shape + symbol)
+    store/useLoad.js      counts model downloads (world/models.js load()) for the loading bar
     events/demo.js        replays data/demoRun.json (one real recorded run) through ingest(), no backend
     ui/Presentation.jsx   key P: camera follows the working agent, report opens itself; ui/DemoBadge.jsx
     events/summary.js     summarize(events): the run totals and per-agent share (live and saved runs)
@@ -275,9 +282,16 @@ Done:
   "I'm stuck" sets `input.respawn`; `stepPlayer` moves the player to `SPAWN` (`world/layout.js`).
 - Better reports (idea 2): the report renderer handles bold, italic, code, links (http/https only), lists, ---, quotes, code blocks.
 
-- Sound (idea 4): `audio/sound.js` synthesizes everything with Web Audio (no audio files): footsteps, jump, land, travel,
-  plane whoosh, chimes, error siren, end jingles, music loop. It only listens to the bus; it starts on the first
-  click/key (browser rule) and is suspended while sound is off or the tab is hidden.
+- Sound (idea 4, redone Dec 2026): everything is synthesized with Web Audio (no audio files). Music is a lo-fi loop
+  (`audio/music.js`) whose drums get louder while a run is going (`sound.js` `mood()`) and darker at night. Effects
+  (`audio/sfx.js`) use FM bells + reverb; each agent has its own start jingle (planner C-E-G, researcher scan pings,
+  analyst ticks, writer falling pen) and tools have sounds (`web_search` radar ping, `calculator` key clicks).
+  It only listens to the bus; it starts on the first click/key (browser rule) and is suspended while sound is off
+  or the tab is hidden. Checked offline with an OfflineAudioContext (no clipping, mean about -26 dB); not yet listened
+  to on real speakers, so levels may need a tweak (music fader in `engine.js`, effects fader `sfx` there too).
+- Branding: logos in `ui/logoSvg.js` (main island mark, four agent badges), used in the top bar, agent cards, hotbar,
+  yard labels, dialog, title screen, loading screen; `public/favicon.svg` is generated from the same drawing.
+  The static splash in `index.html` and `ui/LoadingScreen.jsx` look the same on purpose (no jump between them).
 
 - Researcher web search (idea 5, first half): `llm.search()` + `read_search()` turn Groq's search log into real links;
   `runner.add_sources()` drops links to pages nobody opened and appends "## Sources". If the search fails the run goes on

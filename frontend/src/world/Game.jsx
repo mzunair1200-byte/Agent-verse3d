@@ -20,6 +20,7 @@ import { createDayNight } from './daynight.js';
 import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
 import { ISLAND } from './layout.js';
 import { useSettings } from '../store/useSettings.js';
+import { AgentLogo } from '../ui/Logo.jsx';
 
 const MARK = { idle: 'z', waiting: 'zZ', thinking: '•••', tool: '*', done: '✓', error: '!' };
 
@@ -241,8 +242,11 @@ function StationLabels({ id, station }) {
     <>
       <Html position={station.labelPos} center zIndexRange={[5, 0]} className="no-pe">
         <div className={`place ${near ? 'hide' : ''}`} style={{ '--c': a.color }}>
-          <b>{a.place}</b>
-          <span>{a.name}</span>
+          <AgentLogo id={id} size={30} />
+          <div>
+            <b>{a.place}</b>
+            <span>{a.name}</span>
+          </div>
         </div>
       </Html>
       <Html position={station.markerPos} center zIndexRange={[5, 0]} className="no-pe">

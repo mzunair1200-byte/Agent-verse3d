@@ -6,6 +6,7 @@ import { disconnectRun } from '../events/socket.js';
 import { useHistory } from '../store/useHistory.js';
 import { useRun } from '../store/useRun.js';
 import { useSettings } from '../store/useSettings.js';
+import { BrandMark } from './Logo.jsx';
 
 export default function TopBar() {
   const task = useRun((s) => s.task);
@@ -16,6 +17,7 @@ export default function TopBar() {
   return (
     <header className={`card topbar ${folded ? 'folded' : ''}`}>
       <div className="brand">
+        <BrandMark size={34} />
         <span className="brand-long">AgentVerse </span>
         <span>3D</span>
       </div>

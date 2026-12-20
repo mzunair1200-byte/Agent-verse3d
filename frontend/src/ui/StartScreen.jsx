@@ -3,6 +3,7 @@ import { useRun } from '../store/useRun.js';
 import Controls from './Controls.jsx';
 import { AGENTS, AGENT_IDS } from '../data/agents.js';
 import { useAuth } from '../auth/useAuth.js';
+import { AgentLogo, BrandMark, Wordmark } from './Logo.jsx';
 
 export default function StartScreen() {
   const started = useRun((s) => s.started);
@@ -13,14 +14,13 @@ export default function StartScreen() {
   return (
     <div className="start">
       <div className="card start-card">
-        <div className="logo">
-          Agent<span>Verse</span> <em>3D</em>
-        </div>
+        <BrandMark size={96} alive className="start-mark" />
+        <Wordmark />
         <p className="tagline">Walk around a tiny island and watch AI agents work together, live.</p>
         <div className="crew">
           {AGENT_IDS.map((id) => (
             <span key={id} style={{ '--c': AGENTS[id].color }}>
-              <i />
+              <AgentLogo id={id} size={24} />
               {AGENTS[id].name}
             </span>
           ))}

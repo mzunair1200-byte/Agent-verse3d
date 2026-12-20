@@ -7,6 +7,7 @@ import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
 import { toolName } from '../events/schema.js';
 import { input } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
+import { AgentLogo } from './Logo.jsx';
 import Panel from './Panel.jsx';
 
 export default function AgentsPanel() {
@@ -35,7 +36,7 @@ function AgentCard({ id }) {
         onClick={go}
         title={here ? `Talk to ${a.name}` : `Go to the ${a.place}`}
       >
-        <span className="agent-dot" />
+        <AgentLogo id={id} size={34} className="agent-dot" />
         <b>{a.name}</b>
         <span className="agent-status">{STATUS_LABEL[agent.status]}</span>
         <span className="agent-line">

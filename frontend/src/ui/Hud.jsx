@@ -1,6 +1,7 @@
 // The heads-up display: everything drawn in HTML on top of the 3D canvas.
 // Each piece subscribes only to the bit of the store it needs, so a change
 // in one agent does not re-render the whole HUD.
+import { AgentLogo } from './Logo.jsx';
 import { useEffect } from 'react';
 import { AGENTS, AGENT_IDS, STATUS_LABEL } from '../data/agents.js';
 import { describe, toolName } from '../events/schema.js';
@@ -233,7 +234,7 @@ function Slot({ id, n, here }) {
       title={`Go to the ${a.place}`}
     >
       {!IS_TOUCH && <kbd>{n}</kbd>}
-      <span className="slot-dot" />
+      <AgentLogo id={id} size={30} className="slot-dot" />
       <b>{a.name}</b>
       <small>{STATUS_LABEL[status]}</small>
     </button>

@@ -15,6 +15,8 @@ initSound(); // stays silent until the player's first click or key press
 // The physics engine is WebAssembly: load it once, then start the app.
 // Until then the page shows the splash inside #root (index.html); React replaces it.
 initPhysics().then(() => {
+  const text = document.getElementById('splash-text');
+  if (text) text.textContent = 'Waking up the robots…';
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <App />
