@@ -45,7 +45,8 @@ FastAPI; everything else is the game.
 
 `VITE_API_URL` and `AV_CORS_ORIGIN_REGEX` are not needed here. Good to know:
 
-- A run is cut off after 5 minutes (`maxDuration`, the most the free plan allows). Normal runs take 1-2 minutes.
+- Vercel cuts a connection after 5 minutes (`maxDuration`, the most the free plan allows), so the backend ends a run itself after
+  4 minutes (`AV_RUN_SECONDS`) and says why. If a draft was already written, you still get it. Normal runs take 1-2 minutes.
 - The daily limits are approximate: they live in memory, and Vercel may run several copies or restart them.
 
 ## Hosting the parts separately

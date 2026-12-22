@@ -82,6 +82,9 @@ class Settings:
     runs_total: int = 15
     chats_per_user: int = 15
     chats_total: int = 40
+    # The longest one run may take, in seconds (0 = no limit). Vercel cuts a connection after
+    # 300 seconds, so we stop earlier and can still say why and save the run.
+    run_seconds: int = 240
     jwt_algorithm: str = "HS256"
 
 
@@ -111,4 +114,5 @@ settings = Settings(
     runs_total=_number("AV_RUNS_TOTAL", 15),
     chats_per_user=_number("AV_CHATS_PER_USER", 15),
     chats_total=_number("AV_CHATS_TOTAL", 40),
+    run_seconds=_number("AV_RUN_SECONDS", 240),
 )

@@ -56,7 +56,9 @@ There is also `/ws/chat` for chatting with one agent (see `backend/app/routers/c
 
 The backend runner is `backend/app/runner.py` (LangGraph): planner → researcher → analyst (with a calculator
 tool) → writer → review by the planner. If the planner asks for changes the draft goes back to the writer, at
-most twice (`MAX_REVISIONS`); no new review round starts after 150 s (`REVIEW_DEADLINE`). Tools in `tool_call`:
+most twice (`MAX_REVISIONS`); no new review round starts after 150 s (`REVIEW_DEADLINE`).
+A run may take 240 s in total (`AV_RUN_SECONDS`). When time is up and a draft exists, the busy agent sends `agent_done` and
+`run_done` carries that draft; without a draft it sends `error`, and `run_done` has no report. Tools in `tool_call`:
 `web_search` (researcher), `calculator` (analyst, see `backend/app/tools.py`), `groq.chat` (a plain model call).
 
 ## Saved events

@@ -39,11 +39,16 @@ MAX_WAIT_SECONDS = 90
 
 MAX_REVISIONS = 2  # the Planner can send the draft back to the Writer at most this often
 MAX_CALCULATIONS = 4  # calculator calls the Analyst may make in one run
-# No new review or rewrite starts after this many seconds into the run, so a run stays well
-# inside hosting time limits (Vercel cuts a connection at 5 minutes).
-REVIEW_DEADLINE = 150
+# Time limits, in seconds since the run started. Vercel cuts a connection at 5 minutes, so:
+REVIEW_DEADLINE = 150  # no new review or rewrite starts after this
+RUN_SECONDS = settings.run_seconds  # the whole run stops here (0 = no limit), see run_task
+MIN_WORK_SECONDS = 20  # waiting for Groq only makes sense if this much time is left afterwards
 
 Emit = Callable[[dict], Awaitable[None]]
+
+
+class OutOfTime(llm.RateLimited):
+    """Groq asks us to wait longer than this run has left, so waiting would be pointless."""
 
 
 class RunState(TypedDict, total=False):
@@ -151,6 +156,8 @@ def build_graph(emit: Emit, started: float):
             except llm.RateLimited as e:
                 if waits == MAX_WAITS or e.wait > MAX_WAIT_SECONDS:
                     raise
+                if RUN_SECONDS and now() + e.wait + MIN_WORK_SECONDS > RUN_SECONDS:
+                    raise OutOfTime(e.wait) from e
                 await emit({"t": now(), "type": "thinking", "agent": agent,
                             "text": f"Every AI model is at its limit. Waiting {round(e.wait) + 1} seconds…"})
                 await asyncio.sleep(e.wait + 1)
@@ -171,7 +178,7 @@ def build_graph(emit: Emit, started: float):
         if to:
             await emit({"t": now(), "type": "handoff", "from": agent, "to": to, "payload": {"file": file}})
 
-    def out_of_time() -> bool:
+    def too_late_for_review() -> bool:
         return now() > REVIEW_DEADLINE
 
     async def ask_llm(agent: str, messages: list[dict], max_tokens: int, shown: str | None = None) -> str:
@@ -185,6 +192,8 @@ def build_graph(emit: Emit, started: float):
         })
         try:
             answer, tokens = await patiently(agent, lambda: llm.complete(messages, max_tokens=max_tokens))
+        except OutOfTime:
+            raise  # run_task ends the run, and may still have a draft to hand over
         except llm.LLMError as e:
             await emit({"t": now(), "type": "error", "agent": agent, "tool": {"name": "groq.chat"}, "text": str(e)})
             raise
@@ -270,7 +279,7 @@ def build_graph(emit: Emit, started: float):
 
     def will_review(state: RunState) -> bool:
         """Does the draft the Writer is about to hand in go to the Planner for review?"""
-        return state.get("revisions", 0) < MAX_REVISIONS and not out_of_time()
+        return state.get("revisions", 0) < MAX_REVISIONS and not too_late_for_review()
 
     def make_node(agent: str, reads: list[str], writes: str, file: str, prompt: str):
         async def node(state: RunState) -> RunState:
@@ -323,7 +332,7 @@ def build_graph(emit: Emit, started: float):
         ]
         answer = await ask_llm("planner", messages, 900, shown="Draft reviewed.")
         verdict, feedback = read_review(answer)
-        if verdict == "revise" and out_of_time():
+        if verdict == "revise" and too_late_for_review():
             verdict, feedback = "approve", "Out of time for another round, so this version goes out."
         await emit({"t": now(), "type": "review", "agent": "planner", "verdict": verdict, "round": rnd,
                     "text": _first_line(feedback) if verdict == "revise" else (feedback or "Looks good. Approved!")})
@@ -366,14 +375,51 @@ def read_review(answer: str) -> tuple[str, str]:
 
 
 async def run_task(task: str, emit: Emit) -> None:
-    """Run the whole workflow for `task`, sending events through `emit`."""
+    """Run the whole workflow for `task`, sending events through `emit`.
+
+    Simple version: the run has a clock. If it is not finished after RUN_SECONDS we stop it
+    ourselves, before the host cuts the connection without a word. Is there already a draft
+    (the Planner was still reviewing it, or the Writer was improving it)? Then the player gets
+    that draft. Otherwise the agent that was busy says that time ran out.
+    """
     started = time.monotonic()
+    busy = STEPS[0][0]  # the agent working right now
+    explained = False  # did an agent already say what went wrong?
+
+    async def watched(event: dict) -> None:
+        nonlocal busy, explained
+        if event["type"] == "agent_start":
+            busy = event["agent"]
+        explained = explained or event["type"] == "error"
+        await emit(event)
+
+    async def send(kind: str, **fields) -> None:
+        await watched({"t": round(time.monotonic() - started, 2), "type": kind, **fields})
+
     await emit({"t": 0.0, "type": "run_start"})
-    graph = build_graph(emit, started)
+    graph = build_graph(watched, started)
+    state: RunState = {"task": task}  # the shared state after the latest finished step
+    clock = asyncio.timeout(RUN_SECONDS or None)
     try:
-        final = await graph.ainvoke({"task": task})
-    except llm.LLMError:
-        # The failing agent already sent its own `error` event.
-        await emit({"t": round(time.monotonic() - started, 2), "type": "run_done", "text": "Run stopped because of an error."})
+        async with clock:
+            async for state in graph.astream({"task": task}, stream_mode="values"):
+                pass
+    except (TimeoutError, OutOfTime) as e:
+        if isinstance(e, TimeoutError) and not clock.expired():
+            raise  # some other timeout, not our clock
+        if not state.get("report"):
+            limit = f"{RUN_SECONDS / 60:g}-minute limit"
+            why = (
+                f"Every AI model is busy, and waiting for one would go past the {limit} for a run."
+                if isinstance(e, OutOfTime) else f"This run reached its {limit} before the report was written."
+            )
+            await send("error", agent=busy, text=f"{why} Try again in a few minutes.")
+            await send("run_done", text="Run stopped: out of time.")
+            return
+        await send("agent_done", agent=busy, text="Out of time, so the last finished draft goes out.")
+    except llm.LLMError as e:
+        if not explained:
+            await send("error", agent=busy, text=str(e))
+        await send("run_done", text="Run stopped because of an error.")
         return
-    await emit({"t": round(time.monotonic() - started, 2), "type": "run_done", "report": add_sources(final.get("report", ""), final.get("sources", []))})
+    await send("run_done", report=add_sources(state.get("report", ""), state.get("sources", [])))

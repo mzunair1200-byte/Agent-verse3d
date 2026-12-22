@@ -323,6 +323,9 @@ Done:
   The player still sees the friendly message. Rate limits are not logged (the HTTP log already shows the 429s).
 - Groq free limits (Dec 2026): 8,000 tokens/minute and ~100 requests/day, and one search can use 6-30k tokens. Agents wait
   (a `thinking` event says so) up to 90 s, 3 times (`runner.patiently`), so a run takes about 1-2 minutes.
+- Time limit: `runner.run_task` stops a run after `RUN_SECONDS` (`AV_RUN_SECONDS`, 240 s) so Vercel's 5-minute cut never
+  hits it. With a draft in the state the player gets that draft; without one the busy agent sends an `error`. A Groq wait
+  that would not fit in the time left is not started (`OutOfTime`). Tests: `tests/test_time_limit.py`.
 
 - Run history (idea 3): table `runs` (task, status running/done/error/stopped, report, error, tokens, seconds).
   `/ws/run` records each run; `run_start` carries `run_id`. "My runs" in the account row lists, opens and deletes runs.
