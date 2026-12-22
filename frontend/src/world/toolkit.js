@@ -119,6 +119,34 @@ export function merge(geos) {
   return mergeGeometries(clean);
 }
 
+/**
+ * fuse(): glue a group's own meshes together, one mesh per material. A bench made of 9
+ * boxes then costs 2 draw calls instead of 9. Only for things whose parts never move
+ * on their own.
+ */
+export function fuse(group) {
+  const byMat = new Map();
+  for (const m of group.children) {
+    if (!m.isMesh || Array.isArray(m.material) || m.children.length || m.material.map) continue;
+    if (!byMat.has(m.material)) byMat.set(m.material, []);
+    byMat.get(m.material).push(m);
+  }
+  for (const [mat, meshes] of byMat) {
+    if (meshes.length < 2) continue;
+    const geos = meshes.map((m) => {
+      m.updateMatrix();
+      return m.geometry.clone().applyMatrix4(m.matrix);
+    });
+    const one = new THREE.Mesh(merge(geos), mat);
+    one.castShadow = meshes.some((m) => m.castShadow);
+    one.receiveShadow = true;
+    group.remove(...meshes);
+    for (const m of meshes) m.geometry.dispose();
+    group.add(one);
+  }
+  return group;
+}
+
 /** Place a geometry: translate / rotate / scale it in its own space (chainable helper). */
 export function placed(geo, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {}) {
   const m = new THREE.Matrix4().compose(

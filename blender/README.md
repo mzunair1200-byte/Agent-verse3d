@@ -1,6 +1,6 @@
 # Blender → AgentVerse 3D
 
-Every 3D model in the game that isn't nature or a small prop comes from here:
+Almost every 3D model in the game comes from here (lamps, benches, crates, balls and grass are still made in code):
 
 | Model | Script | Exported to (`frontend/public/models/`) | In the game |
 |---|---|---|---|
@@ -10,6 +10,8 @@ Every 3D model in the game that isn't nature or a small prop comes from here:
 | Writer robot | `models/writer.py` | `robots/writer.glb` | unicycle wheel, scarf, quill, 7 animations (6 statuses + a one-shot Wave) |
 | Player (explorer kid) | `models/player.py` | `player.glb` | Rigged, 5 animations: Idle, Walk, Run, Jump (the game blends them from your speed) and Stretch (now and then while standing still) |
 | 4 station buildings | `models/buildings.py` | `buildings/<agent>.glb` | tower, library, lab, cottage |
+| Trees, bushes, rocks, stump, mushrooms | `models/nature.py` | `nature.glb` | 16 plants, one node each. Trees and bushes also have a light `<name>_Far` twin for far away and for shadows |
+| The four yards | `models/yards.py` | `yards.glb` | task board, war table, books, telescope, globe, computer, lab bench, pencil, ink bottle, letterbox... Moving parts are their own nodes |
 
 The models are **written as Python** (Blender's `bpy`), not clicked together. That means:
 - they can be rebuilt any time, exactly the same, in a few seconds;
@@ -34,11 +36,12 @@ Needs **Blender 4.2 or newer** (tested with 5.3).
 1. `git pull` in `E:\web semester project\Agent-verse3d`.
 2. Open Blender → **File → New → General**. Delete the default cube, camera and light (A, then X) if you like; the script ignores them.
 3. **Scripting** tab → **Text → Open** → pick `blender\make_model.py`.
-4. At the top, set `MODEL = "planner"` (or `researcher`, `analyst`, `writer`, `player`, `buildings`).
+4. At the top, set `MODEL = "planner"` (or `researcher`, `analyst`, `writer`, `player`, `buildings`, `nature`, `yards`).
 5. Press **▶ Run Script** (Alt+P). The model appears in its own collection and its `.glb` is written into the game.
 6. Back in **Layout**: **Numpad 1** = front view (its face), **Space** = play.
    To see the other animations: select the rig → **Dope Sheet → Action Editor** → pick `Planner_Thinking`, `Planner_Error`...
-7. Run the game (`cd frontend`, `npm run dev`) and walk to the station.
+7. Shrink the file: `cd frontend`, then `npm run pack-models` (about a third of the size, looks the same). The game also runs without this step.
+8. Run the game (`cd frontend`, `npm run dev`) and walk to the station.
 
 Running the script again rebuilds the model **from scratch** (the collection is wiped first).
 
@@ -92,6 +95,8 @@ settings in `avlib.export_glb` (glTF Binary, +Y up, animation mode "Actions").
 | Player: actions named `Player_Idle`, `Player_Walk`, `Player_Run`, `Player_Jump`. Walk and Run are one full cycle (two steps) that loops cleanly and starts with the left foot planted | The game plays Walk/Run at the speed you move and blends between them, so both must start on the same foot |
 | Flat colours, no image textures. Set roughness/metalness in `L.mat` | The game turns characters' materials into glossy clear-coated plastic and buildings' into satin, keeping your colour, roughness and metalness |
 | Soft shading is baked: `avlib.bake_ao` (Cycles, a few seconds) stores ambient occlusion in a colour attribute `AO` before export. A model script can set `AO_DISTANCE` (metres, `0` = off; buildings use 0) | The game multiplies it in, so creases and contact spots get soft shadows |
+| Before export, `avlib.flatten` paints each part's colour onto its corners and glues the parts together (materials `AV_PaintGloss`, `AV_PaintMatte`, `AV_PaintMetal`). In the Blender window you therefore see few meshes; the script still has every part | A robot is 6-9 draws instead of ~37, which is what phones care about |
+| Different colours inside one part: `L.tint(ob, fn)`, where `fn(position, normal)` returns a colour | Used for leaves, bark and moss |
 | Keep a robot under ~25k triangles and ~600 KB | Phones load the whole island |
 
 ## Adding a new model

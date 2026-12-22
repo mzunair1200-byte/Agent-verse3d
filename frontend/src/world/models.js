@@ -17,8 +17,10 @@
 //       "..._Eyes"   robot eyes: blink, and turn red on errors
 //       "..._Light"  a robot's glowing light (bulb, badge, pom-pom): pulses while working
 //       "..._Window" building windows: glow (the Lab's go red on errors)
-//   - Shading: Blender bakes soft "ambient occlusion" (darker creases) into each
-//     model's vertex colours; it is multiplied into the colour here.
+//   - Fewer pieces: Blender (avlib.flatten) paints every part's colour and its soft baked
+//     shadow onto the mesh, so a whole robot is about 6 meshes instead of 38. Those
+//     painted materials are called "AV_Paint...". Parts that still have their own
+//     material (glass, eyes) carry only the baked shadow in their vertex colours.
 //   - Outlines (only in the old cartoon look, toolkit OUTLINES): a copy of each part,
 //     pushed outwards along its normals and drawn inside-out in ink.
 //   - Animations: one AnimationMixer per robot. Clip names end with the status
@@ -26,6 +28,7 @@
 import * as THREE from 'three';
 import { trackAsset } from '../store/useLoad.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS } from '../data/models.js';
 import { gradient, OUTLINE, OUTLINES, M } from './toolkit.js';
@@ -45,10 +48,10 @@ const FADE = 0.35; // seconds of cross-fade between two animations
 const INK_WIDTH = { robot: 0.018, player: 0.016, building: 0.03 };
 const TINY = 0.03; // parts smaller than this (radius, metres) get no outline at all
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // unpacks `npm run pack-models` files
 
 /** Download a model; on failure just warn (the code-made version stays). */
-function load(path, what, onLoad) {
+export function load(path, what, onLoad) {
   const finished = trackAsset(what); // the loading screen counts these
   loader.load(
     `${import.meta.env.BASE_URL}${path}`,
@@ -71,13 +74,16 @@ function load(path, what, onLoad) {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-// Baked ambient occlusion (blender/avlib.bake_ao) arrives as vertex colours: 0 = fully
-// shaded crease, 1 = open. Lift it a bit so creases go soft-dark, not black.
+// Unpainted parts: baked ambient occlusion (blender/avlib.bake_ao) arrives as vertex colours,
+// 0 = fully shaded crease, 1 = open. Lift it a bit so creases go soft-dark, not black.
+// Painted parts (avlib.flatten) are ready: the lift is already in their colours.
 const AO_LIFT = OUTLINES ? 0.35 : 0.18;
 const lifted = new WeakSet();
-function prepareAO(geometry) {
+const PAINTED = /^AV_Paint/;
+function prepareAO(geometry, material) {
   const c = geometry.attributes.color;
   if (!c) return false;
+  if (PAINTED.test(material.name)) return true;
   if (!lifted.has(c)) {
     for (let i = 0; i < c.count; i++) {
       const v = AO_LIFT + (1 - AO_LIFT) * c.getX(i);
@@ -152,16 +158,22 @@ function addInk(mesh, width) {
 /** Give every part of a model its materials, shadows (and outlines in the cartoon look).
  *  kind: 'robot' | 'player' | 'building'.
  *  special(name, mesh, src) may return a material to use instead (eyes, windows...). */
-function dress(model, kind, special) {
+export function dress(model, kind, special) {
   const cache = new Map();
   const meshes = [];
   model.traverse((o) => o.isMesh && meshes.push(o));
   for (const o of meshes) {
     const src = o.material;
-    const mat = special?.(src.name, o, src) ?? materialFrom(src, cache, prepareAO(o.geometry), kind !== 'building');
+    const mat = special?.(src.name, o, src) ?? materialFrom(src, cache, prepareAO(o.geometry, src), kind !== 'building');
     o.material = mat;
     o.castShadow = !mat.transparent;
     o.receiveShadow = true;
+    if (o.isSkinnedMesh) {
+      // three.js skips things outside the view using this sphere. Measured once in the rest
+      // pose, so make it roomy enough for raised arms and jumps.
+      o.computeBoundingSphere();
+      o.boundingSphere.radius *= 1.6;
+    }
     const glowing = /_(Eyes|Light|Window|Blush)$/.test(src.name);
     if (OUTLINES && !mat.transparent && !glowing) addInk(o, INK_WIDTH[kind]);
   }

@@ -6,6 +6,7 @@ import { buildIsland } from './island.js';
 import { buildStations } from './stations.js';
 import { buildPlayer } from './player.js';
 import { buildProps } from './props.js';
+import { cullStationShadows } from './culling.js';
 import { createPhysics } from './physics.js';
 import { createEffects } from './effects.js';
 import { createReveal } from './reveal.js';
@@ -52,5 +53,11 @@ export function buildWorld({ lite }) {
 
   const reveal = createReveal({ root, island, stations, fx }); // last: it needs the finished world
 
-  return { root, sun, colliders, island, stations, player, physics, props, fx, body, reveal };
+  // Called every frame once the camera has moved.
+  const world = { root, sun, colliders, island, stations, player, physics, props, fx, body, reveal };
+  world.lookFrom = (camera, farFrom) => {
+    world.forest?.update(camera, farFrom); // forest.js, once the plants have loaded
+    cullStationShadows(stations, camera);
+  };
+  return world;
 }

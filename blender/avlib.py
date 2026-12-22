@@ -19,8 +19,8 @@ the hard parts:
   * rig: an armature, every part is parented to one bone (rigid, no skin weights)
   * animation: one action per agent status, keyed from your pose functions,
     loop-perfect, kept safe with a fake user and an NLA track
-  * finishing: parts that share a bone and a material are joined into one mesh,
-    so the game draws a robot in ~20 draw calls instead of ~150
+  * finishing: flatten() paints colours and soft shadows onto the mesh and joins
+    everything that can be joined, so the game draws a robot in ~8 pieces, not ~150
   * export: a .glb with exactly the settings the game expects
 
 Conventions (the same everywhere)
@@ -40,6 +40,7 @@ Works in Blender 4.2 and newer (tested with 5.3).
 
 import math
 import os
+import re
 from contextlib import contextmanager
 
 import bpy  # must come before bmesh in the standalone "bpy" Python module
@@ -805,6 +806,129 @@ def bake(rig, model, clips, frames=48, step=2):
 
 
 # ---------------------------------------------------------------------------
+# Flatten: fewer, bigger pieces (what makes the game fast)
+# ---------------------------------------------------------------------------
+
+AO_LIFT = 0.18  # baked shadows never go fully black: 0 = pitch black creases, 1 = no shading
+_KEEP = re.compile(r"_(Eyes|Light|Window|Blush)$")  # the game animates these, so they stay separate
+
+
+def tint(ob, fn):
+    """Paint a part by hand: fn(co, normal) -> '#hex' or (r, g, b) linear, for every vertex.
+    co is in the part's own space. Used for gradients: sunlit tree tops, mossy rocks."""
+    me = ob.data
+    attr = me.color_attributes.get("Tint") or me.color_attributes.new("Tint", "FLOAT_COLOR", "POINT")
+    for v, normal in zip(me.vertices, me.vertex_normals):
+        c = fn(v.co, normal.vector)
+        attr.data[v.index].color = rgba(c) if isinstance(c, str) else (*c[:3], 1.0)
+    return ob
+
+
+def mix(a, b, t):
+    """Blend two '#hex' colours (0 = a, 1 = b). Returns linear RGB, ready for tint()."""
+    t = max(0.0, min(1.0, t))
+    return tuple(x + (y - x) * t for x, y in zip(rgba(a)[:3], rgba(b)[:3]))
+
+
+def _look(material):
+    """(base colour, roughness, metallic, glows, see-through) of one of our flat materials."""
+    bsdf = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    val = lambda k, d: bsdf.inputs[k].default_value if k in bsdf.inputs else d  # noqa: E731
+    return tuple(val("Base Color", (1, 1, 1, 1)))[:3], val("Roughness", 0.5), val("Metallic", 0.0), val("Emission Strength", 0.0) > 0, val("Alpha", 1.0) < 1
+
+
+def flatten(collection_name, characters=True, lift=AO_LIFT):
+    """Join a model into as few meshes as possible, right before export.
+
+    Simple version: the graphics card is slow at "now draw another thing" and fast at
+    "draw one big thing". A robot used to be ~38 things (one per bone and colour). Here
+    the colour of every part (times its baked shadow) is painted onto its corners, so
+    parts of different colours can share one material and become one mesh.
+
+      * three paints: Gloss (plastic), Matte (cloth, wood, rubber), Metal
+      * eyes, lights, windows, glass and anything glowing stay separate: the game animates them
+      * models with a rig: one mesh per paint for the WHOLE body. Every corner remembers
+        its bone (a "skin"), so it still moves exactly like before
+      * models without a rig: one mesh per paint per node (the game moves the nodes)
+
+    lift: how light the darkest baked shadow is (0..1). Boxy props have few corners, so a
+    shadow in one corner spreads over a whole side: give them a high lift.
+    """
+    _ensure_object_mode()
+    coll = bpy.data.collections[collection_name]
+    rig = next((o for o in coll.all_objects if o.type == "ARMATURE"), None)
+    if rig:
+        rig.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    groups = {}
+    for ob in [o for o in coll.all_objects if o.type == "MESH"]:
+        colour, rough, metal, glows, clear = _look(ob.active_material)
+        if glows or clear or _KEEP.search(ob.active_material.name):
+            if "Tint" in ob.data.color_attributes:
+                ob.data.color_attributes.remove(ob.data.color_attributes["Tint"])
+            continue
+        me = ob.data
+        n = len(me.vertices)
+        attrs = me.color_attributes
+        base = [0.0] * (n * 4)
+        if "Tint" in attrs:
+            attrs["Tint"].data.foreach_get("color", base)
+        else:
+            base = [*colour, 1.0] * n
+        shade = [1.0] * (n * 4)
+        if "AO" in attrs:
+            attrs["AO"].data.foreach_get("color", shade)
+        for i in range(0, n * 4, 4):
+            k = lift + (1 - lift) * shade[i]
+            base[i] *= k
+            base[i + 1] *= k
+            base[i + 2] *= k
+            base[i + 3] = 1.0
+        for a in list(attrs):
+            attrs.remove(a)
+        paint = attrs.new("Paint", "FLOAT_COLOR", "POINT")
+        paint.data.foreach_set("color", base)
+        attrs.active_color = paint
+
+        finish = "Metal" if metal > 0.3 else "Gloss" if characters and rough < 0.5 else "Matte"
+        # Bake the part's position into its corners (in its node's space, or the rig's).
+        node = None if rig else ob.parent
+        world = ob.matrix_world.copy()
+        bone = ob.parent_bone
+        ob.parent = None
+        me.transform((node.matrix_world.inverted() if node else Matrix.Identity(4)) @ world)
+        ob.matrix_world = Matrix.Identity(4)
+        if rig:
+            ob.vertex_groups.new(name=bone).add(range(n), 1.0, "REPLACE")
+        me.materials.clear()
+        me.materials.append(mat(f"AV_Paint{finish}", "#ffffff", rough={"Gloss": 0.36, "Matte": 0.65, "Metal": 0.3}[finish],
+                                metal=0.6 if finish == "Metal" else 0.0))
+        groups.setdefault((node.name if node else collection_name, finish), (node, []))[1].append(ob)
+
+    for (owner, finish), (node, parts) in groups.items():
+        first = parts[0]
+        if len(parts) > 1:
+            with bpy.context.temp_override(active_object=first, object=first, selected_objects=parts, selected_editable_objects=parts):
+                bpy.ops.object.join()
+        first.name = first.data.name = f"{owner}.{finish}"
+        first.data.color_attributes.active_color = first.data.color_attributes["Paint"]
+        # the exporter writes the "render" colour (the camera icon in the Color Attributes list)
+        first.data.color_attributes.render_color_index = first.data.color_attributes.find("Paint")
+        if rig:
+            first.parent = rig
+            first.modifiers.new("Skin", "ARMATURE").object = rig
+        elif node:
+            first.parent = node
+            first.matrix_parent_inverse = Matrix.Identity(4)
+            first.matrix_basis = Matrix.Identity(4)
+    if rig:
+        rig.data.pose_position = "POSE"
+    bpy.context.view_layer.update()
+    left = sum(o.type == "MESH" for o in coll.all_objects)
+    print(f"[avlib] {collection_name}: flattened to {left} meshes")
+
+
+# ---------------------------------------------------------------------------
 # Export
 # ---------------------------------------------------------------------------
 
@@ -876,7 +1000,7 @@ def export_glb(collection_name, rel_path, animations=True):
         use_visible=False, use_renderable=False, export_yup=True, export_apply=True,
         export_animations=animations, export_animation_mode="ACTIONS", export_anim_single_armature=False,
         export_force_sampling=True, export_frame_range=False, export_anim_slide_to_zero=True,
-        export_optimize_animation_size=True, export_def_bones=False, export_skins=False, export_morph=False,
+        export_optimize_animation_size=True, export_def_bones=False, export_skins=True, export_morph=False,
         export_cameras=False, export_lights=False, export_extras=False, export_materials="EXPORT",
         export_texcoords=False, export_normals=True, export_tangents=False, export_attributes=False,
         export_draco_mesh_compression_enable=False,

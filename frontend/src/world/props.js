@@ -5,15 +5,17 @@
 // Every mesh group here is built around its own centre, because physics moves
 // and rotates the group around that point.
 import * as THREE from 'three';
-import { add, INK } from './toolkit.js';
+import { add, fuse, INK } from './toolkit.js';
 import { SPOTS } from './layout.js';
 
 export function buildProps(root, physics) {
+  const made = [];
   const group = (x, y, z, rot) => {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     if (rot) g.rotation.set(...rot);
     root.add(g);
+    made.push(g);
     return g;
   };
 
@@ -117,4 +119,6 @@ export function buildProps(root, physics) {
   }
 
   return physics.bodies;
+
+  made.forEach(fuse); // fewer draw calls
 }

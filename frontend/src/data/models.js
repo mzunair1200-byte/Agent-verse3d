@@ -18,10 +18,17 @@ export const ROBOT_MODELS = {
  *  pivot groups (Body, Head, Arm_L/R, Leg_L/R), so the walk cycle keeps working. */
 export const PLAYER_MODEL = 'models/player.glb';
 
-/** The station buildings (just the house; yard props stay code-made). */
+/** The station buildings (just the house). */
 export const BUILDING_MODELS = {
   planner: 'models/buildings/planner.glb',
   researcher: 'models/buildings/researcher.glb',
   analyst: 'models/buildings/analyst.glb',
   writer: 'models/buildings/writer.glb',
 };
+
+/** Trees, bushes, rocks...: one node per plant (blender/models/nature.py). world/forest.js
+ *  picks a random variant for each spot on the island. */
+export const NATURE_MODEL = 'models/nature.glb';
+
+/** What stands in the four yards: one node per station (blender/models/yards.py), see world/yards.js. */
+export const YARDS_MODEL = 'models/yards.glb';

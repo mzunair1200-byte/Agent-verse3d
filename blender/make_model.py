@@ -13,7 +13,7 @@ Running it again rebuilds that model from scratch, so do your hand edits AFTER
 your last run (or edit the model's script in blender/models/ and re-run).
 """
 
-MODEL = "planner"  # planner | researcher | analyst | writer | player | buildings
+MODEL = "planner"  # planner | researcher | analyst | writer | player | buildings | nature | yards
 EXPORT = True  # also write the .glb for the game
 JOIN = True  # merge parts per bone + material (lighter in the game). False = every part stays separate.
 
@@ -60,6 +60,8 @@ def run(model, export=True, join=True):
         for name, rel in mod.EXPORTS:
             if getattr(mod, "AO_DISTANCE", 0.35):
                 avlib.bake_ao(name, distance=getattr(mod, "AO_DISTANCE", 0.35))
+            if join:
+                avlib.flatten(name, characters=getattr(mod, "ANIMATED", True), lift=getattr(mod, "AO_LIFT", avlib.AO_LIFT))
             avlib.export_glb(name, rel, animations=getattr(mod, "ANIMATED", True))
 
 

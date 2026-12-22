@@ -6,8 +6,11 @@
 //
 // "Realistic but cartoon": trunks taper and fork, canopies are clusters of soft
 // lumpy blobs, pine tiers have uneven rims, rocks are bumpy instead of faceted.
+//
+// These are the stand-ins you see until nature.glb (the Blender plants) has loaded;
+// forest.js then draws the Blender ones in the same places. `plant` says which.
 import * as THREE from 'three';
-import { add, addOrganic, lumpy, merge, placed, rnd } from './toolkit.js';
+import { add, fuse, addOrganic, lumpy, merge, placed, rnd } from './toolkit.js';
 
 const pick = (arr) => arr[(rnd() * arr.length) | 0];
 const LEAF = ['#4caf50', '#5cbf5a', '#3f9e4a', '#6fcf5f', '#58b34f'];
@@ -66,7 +69,7 @@ export function oak(root, x, z, s = 1) {
   const leaf = pick(LEAF);
   const crown = addOrganic(g, merge(blobs), leaf, { y: cy, hull: 0.055 });
   crown.position.x = Math.sin(lean) * -1.5; // crown follows the lean of the trunk
-  return { group: g, crown, collider: 0.34 * s, top: (cy + 1.2) * s, leaf, kind: 'tree' };
+  return { group: g, crown, collider: 0.34 * s, top: (cy + 1.2) * s, leaf, kind: 'tree', plant: 'oak' };
 }
 
 /** Pine / fir: thin trunk + 4 drooping, uneven tiers. */
@@ -85,7 +88,7 @@ export function pine(root, x, z, s = 1) {
   }
   const leaf = pick(PINE);
   const crown = addOrganic(g, merge(tiers), leaf, { hull: 0.045 });
-  return { group: g, crown, collider: 0.26 * s, top: 4.4 * s, leaf, kind: 'tree' };
+  return { group: g, crown, collider: 0.26 * s, top: 4.4 * s, leaf, kind: 'tree', plant: 'pine' };
 }
 
 /** Palm: curved ringed trunk, drooping fronds and coconuts. Lives near the beach. */
@@ -133,7 +136,7 @@ export function palm(root, x, z, s = 1) {
     nuts.push(placed(new THREE.SphereGeometry(0.16, 10, 8), { x: px + Math.cos(a) * 0.2, y: py - 0.18, z: Math.sin(a) * 0.2 }));
   }
   addOrganic(g, merge(nuts), '#6b4a2b', { hull: 0.025 });
-  return { group: g, crown, collider: 0.24 * s, top: (py + 0.5) * s, leaf, kind: 'tree' };
+  return { group: g, crown, collider: 0.24 * s, top: (py + 0.5) * s, leaf, kind: 'tree', plant: 'palm' };
 }
 
 /** Round bush, sometimes with flowers or berries. No collider: you squeeze through it. */
@@ -173,7 +176,7 @@ export function bush(root, x, z, s = 1) {
     }
     add(crown, merge(dots), col, { cast: false });
   }
-  return { group: g, crown, collider: 0, top: 1.1 * s, leaf, kind: 'bush' };
+  return { group: g, crown, collider: 0, top: 1.1 * s, leaf, kind: 'bush', plant: 'bush' };
 }
 
 /** Bumpy rock (sometimes a little cluster of them). */
@@ -192,7 +195,7 @@ export function rock(root, x, z, s = 1) {
   addOrganic(g, merge(parts), pick(cols), { hull: 0.045 });
   // a cap of moss on bigger rocks
   if (r > 0.6) addOrganic(g, lumpy(r * 0.55, { detail: 1, amt: 0.2, squash: [1.2, 0.35, 1.1] }), '#6fae55', { y: r * 0.62, hull: 0.03 });
-  return { group: g, collider: r * 1.05, kind: 'rock' };
+  return { group: g, collider: r * 1.05, kind: 'rock', plant: 'rock' };
 }
 
 /** Tree stump with growth rings on top. */
@@ -204,7 +207,7 @@ export function stump(root, x, z) {
   add(g, new THREE.CylinderGeometry(0.37, 0.37, 0.04, 16), '#e0bb8a', { y: 0.56, cast: false });
   add(g, new THREE.TorusGeometry(0.22, 0.02, 4, 18), '#b98458', { y: 0.585, rx: Math.PI / 2, cast: false });
   add(g, new THREE.TorusGeometry(0.11, 0.02, 4, 14), '#b98458', { y: 0.585, rx: Math.PI / 2, cast: false });
-  return { group: g, collider: 0.5, kind: 'stump' };
+  return { group: g, collider: 0.5, kind: 'stump', plant: 'stump' };
 }
 
 /** A few red-and-white mushrooms. Pure decoration. */
@@ -231,7 +234,7 @@ export function mushrooms(root, x, z) {
   addOrganic(g, merge(stems), '#f5eedc', { hull: 0.02 });
   addOrganic(g, merge(caps), '#e2463f', { hull: 0.025 });
   add(g, merge(dots), '#ffffff', { cast: false });
-  return { group: g, collider: 0, kind: 'deco' };
+  return { group: g, collider: 0, kind: 'deco', plant: 'mushrooms' };
 }
 
 /** Park bench facing `face` (a yaw angle). */
@@ -247,6 +250,7 @@ export function bench(root, x, z, face) {
     add(g, new THREE.BoxGeometry(0.08, 0.5, 0.5), '#3f3a52', { x: sx, y: 0.25, outline: 0.04 });
     add(g, new THREE.BoxGeometry(0.08, 0.55, 0.06), '#3f3a52', { x: sx, y: 0.75, z: -0.3, rx: -0.15 });
   }
+  fuse(g);
   return { group: g, kind: 'bench' };
 }
 

@@ -7,7 +7,7 @@
 // Trees and bushes also go into `sway`: systems.js makes them wobble when hit.
 import * as THREE from 'three';
 import { AGENTS } from '../data/agents.js';
-import { add, addOrganic, lumpy, merge, placed, M, rnd, canvasTex, surface, FONT, INK } from './toolkit.js';
+import { add, addOrganic, fuse, lumpy, merge, placed, M, rnd, canvasTex, surface, FONT, INK } from './toolkit.js';
 import { ISLAND, PLAZA_R, SPOTS } from './layout.js';
 import { oak, pine, palm, bush, rock, stump, mushrooms, bench } from './nature.js';
 import { createWater } from './water.js';
@@ -44,17 +44,18 @@ export function buildIsland(root, colliders, lite) {
   const lamps = []; // lamp post positions
   // --- stepping-stone paths + lamp posts to each station ----------------
   const agents = Object.values(AGENTS);
+  const stones = []; // where each stepping stone goes; drawn as one InstancedMesh below
   for (const a of agents) {
     const dist = Math.hypot(a.pos[0], a.pos[1]);
     const ang = Math.atan2(a.pos[0], a.pos[1]);
     for (let d = PLAZA_R + 0.3; d < dist - 4.6; d += 0.8) {
-      add(root, new THREE.CylinderGeometry(0.55 + rnd() * 0.15, 0.6, 0.1, 7), '#e9dcc0', {
-        x: Math.sin(ang) * d + (rnd() - 0.5) * 0.5,
-        y: 0.05,
-        z: Math.cos(ang) * d + (rnd() - 0.5) * 0.5,
-        ry: rnd() * 3,
-        cast: false,
-      });
+      const s = new THREE.Object3D();
+      const wide = 0.94 + rnd() * 0.2;
+      s.scale.set(wide, 1, wide);
+      s.position.set(Math.sin(ang) * d + (rnd() - 0.5) * 0.5, 0.05, Math.cos(ang) * d + (rnd() - 0.5) * 0.5);
+      s.rotation.y = rnd() * 3;
+      s.updateMatrix();
+      stones.push(s.matrix);
     }
     const px = Math.cos(ang) * 1.6;
     const pz = -Math.sin(ang) * 1.6;
@@ -67,12 +68,17 @@ export function buildIsland(root, colliders, lite) {
         add(g, new THREE.SphereGeometry(0.26, 12, 10), '#fff3b0', { y: 2.5, emissive: '#ffd76a' });
         lamps.push(g.position); // daynight.js puts a warm light pool under each one
         add(g, new THREE.ConeGeometry(0.34, 0.3, 6), '#3f3a52', { y: 2.78 });
-        root.add(g);
+        root.add(fuse(g));
         occluders.push(g);
         solid(g.position.x, g.position.z, 0.2);
       }
     }
   }
+
+  const path = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.58, 0.63, 0.1, 9), M('#e9dcc0'), stones.length);
+  stones.forEach((m, i) => path.setMatrixAt(i, m));
+  path.receiveShadow = true;
+  root.add(path);
 
   // --- fountain = shared state ------------------------------------------
   const f = new THREE.Group();
@@ -224,6 +230,7 @@ export function buildIsland(root, colliders, lite) {
       }
     }
   };
+  const plants = []; // everything forest.js will replace with a Blender plant
   const swayable = (info) => {
     const { group: g } = info;
     sway.push({
@@ -244,6 +251,7 @@ export function buildIsland(root, colliders, lite) {
   const tree = (fn) => (x, z) => {
     const info = fn(root, x, z, 0.85 + rnd() * 0.45);
     if (info.kind === 'tree') info.group.rotation.y = info.group.rotation.y || rnd() * 6;
+    plants.push(info);
     solid(x, z, info.collider);
     occluders.push(info.group);
     swayable(info);
@@ -252,13 +260,22 @@ export function buildIsland(root, colliders, lite) {
   scatter(lite ? 18 : 30, 2.4, 7.5, 30.5, tree(oak));
   scatter(lite ? 12 : 20, 2.0, 9, 31, tree(pine));
   scatter(lite ? 9 : 15, 2.2, 29.5, 32.3, tree(palm));
-  scatter(lite ? 18 : 30, 1.3, 7, 31.5, (x, z) => swayable(bush(root, x, z, 0.8 + rnd() * 0.5)));
+  scatter(lite ? 18 : 30, 1.3, 7, 31.5, (x, z) => {
+    const info = bush(root, x, z, 0.8 + rnd() * 0.5);
+    plants.push(info);
+    swayable(info);
+  });
   scatter(lite ? 14 : 24, 1.4, 7, 32, (x, z) => {
     const info = rock(root, x, z, 0.8 + rnd() * 0.6);
+    plants.push(info);
     solid(x, z, info.collider);
   });
-  scatter(lite ? 3 : 6, 1.4, 9, 30, (x, z) => solid(x, z, stump(root, x, z).collider));
-  scatter(lite ? 6 : 12, 0.8, 8, 31, (x, z) => mushrooms(root, x, z));
+  scatter(lite ? 3 : 6, 1.4, 9, 30, (x, z) => {
+    const info = stump(root, x, z);
+    plants.push(info);
+    solid(x, z, info.collider);
+  });
+  scatter(lite ? 6 : 12, 0.8, 8, 31, (x, z) => plants.push(mushrooms(root, x, z)));
 
   // Flowers and grass tufts: hundreds of them, so they are drawn as instances
   // (one draw call for all of them) instead of one mesh each.
@@ -366,6 +383,7 @@ export function buildIsland(root, colliders, lite) {
   for (const sx of [-1.05, 1.05]) for (const zz of [0.8, 3.2, 5.0]) add(dock, new THREE.CylinderGeometry(0.1, 0.1, 1.6, 6), '#7a4e32', { x: sx, y: -0.6, z: zz });
   add(dock, new THREE.BoxGeometry(1.4, 0.6, 3.0), '#e85d5d', { x: 2.2, y: -0.9, z: 4.8, outline: 0.04 });
   add(dock, new THREE.BoxGeometry(1.1, 0.12, 2.6), '#f7e7c6', { x: 2.2, y: -0.55, z: 4.8 });
+  fuse(dock);
 
-  return { crystal, props: occluders, clouds, sway, ground, water, sand, pond: pondInfo, lamps, cloudMat };
+  return { crystal, props: occluders, clouds, sway, plants, ground, water, sand, pond: pondInfo, lamps, cloudMat };
 }

@@ -8,6 +8,15 @@ export const ISLAND = {
 export const PLAZA_R = 5.4; // the paved circle around the fountain
 export const AGENT_DIST = 20; // how far each building stands from the fountain
 
+// The robots are the stars, so they are bigger than the player.
+export const ROBOT = {
+  scale: 1.3, // on top of the model's own size (~2.4 m)
+  r: 0.72, // how wide it is to bump into
+  chat: 2.8, // how far in front of it you stand to talk
+  marker: 3.95, // height of the status bubble over its head
+};
+export const MAGNIFIER_Y = 4.7; // the Researcher's flying magnifying glass
+
 // Named spots that scenery must keep clear (props.js puts things here).
 // [x, z, radius]
 export const SPOTS = {

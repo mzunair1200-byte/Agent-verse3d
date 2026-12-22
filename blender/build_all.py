@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "models")]
 import make_model  # noqa: E402
 
-ALL = ["planner", "researcher", "analyst", "writer", "player", "buildings"]
+ALL = ["planner", "researcher", "analyst", "writer", "player", "buildings", "nature", "yards"]
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 save = "--save" in args

@@ -12,7 +12,7 @@ import { STATUS } from '../data/palette.js';
 import { bus } from '../events/bus.js';
 import { input, live } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
-import { ISLAND, SPAWN } from './layout.js';
+import { ISLAND, SPAWN, ROBOT, MAGNIFIER_Y } from './layout.js';
 import { animateRobot } from './robots.js';
 import { animatePlayer, bumpRobot } from './models.js';
 
@@ -517,7 +517,7 @@ export function animateStations(w, time, dt) {
     }
     st.wasNear = near;
     // bumping into it: it rocks and boops (at most every 0.7 s)
-    if (d < 0.55 + PLAYER_R + 0.12 && speed > 1.2 && time - (st.bumpAt ?? -9) > 0.7) {
+    if (d < ROBOT.r + PLAYER_R + 0.12 && speed > 1.2 && time - (st.bumpAt ?? -9) > 0.7) {
       st.bumpAt = time;
       bumpRobot(n, b.x, b.z, Math.min(1, speed / 6));
       bus.emit('bump', id);
@@ -537,9 +537,10 @@ export function animateStations(w, time, dt) {
       fx.magnifier.visible = using;
       if (using) {
         fx.orbit.rotation.y += dt * 1.6;
-        fx.magnifier.position.y = 3.9 + Math.sin(time * 3) * 0.25;
+        fx.magnifier.position.y = MAGNIFIER_Y + Math.sin(time * 3) * 0.25;
         fx.magnifier.rotation.set(0.3, time * 1.5, 0.5);
       }
+      if (fx.globe) fx.globe.rotation.y += dt * (using ? 2.2 : 0.35);
       fx.scope.rotation.y = status === 'thinking' || using ? Math.sin(time * 0.7) * 0.8 : fx.scope.rotation.y;
     }
     if (id === 'analyst') {
@@ -638,8 +639,8 @@ export function stepCamera(w, camera, dt, portrait) {
     off = toPlaza.multiplyScalar(0.62).add(side.multiplyScalar(0.62)).setY(0.62).normalize();
     look = st.npcPos.clone().lerp(target, 0.4);
     // aim below the robot when the dialog is open, so the robot sits above the sheet
-    look.y = s.dialog ? (portrait ? -1.4 : -0.6) : 1.0;
-    dist = (s.dialog ? (portrait ? 19 : 14) : portrait ? 21 : 16) * Math.min(1.25, input.zoom);
+    look.y = s.dialog ? (portrait ? -1.4 : -0.5) : 1.2;
+    dist = (s.dialog ? (portrait ? 21 : 16) : portrait ? 21 : 16) * Math.min(1.25, input.zoom);
     occludeTo = st.npcPos;
   }
 

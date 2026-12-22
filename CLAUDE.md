@@ -52,7 +52,8 @@ the 'step'/'land' events carry `water: true` for the splash sounds.
 Trees and bushes are not physics bodies: they wobble on a spring when bumped (`stepNature`) and drop leaves.
 Island size lives in `world/layout.js` (grass radius 34, walk radius 32.8, named prop/scenery SPOTS).
 The 4 robots, the player and the 4 station buildings are Blender models (`frontend/public/models/*.glb`),
-made by Python scripts in `blender/` (see blender/README.md). Nature and yard props are code-built; nature uses lumpy merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is
+made by Python scripts in `blender/` (see blender/README.md), and so are the plants (`nature.glb`, drawn by world/forest.js)
+and the yard props (`yards.glb`, placed by world/yards.js). Code-made stand-ins show until they load; the nature ones use lumpy merged blobs (`toolkit.lumpy/merge/addOrganic`) so a whole tree is
 2-3 draw calls; grass and flowers are instanced.
 **Blender only** for real models. Never suggest Unity or Unreal.
 How the models get in (`world/models.js`, list in `data/models.js`): the island first builds with the code-made
@@ -178,6 +179,10 @@ frontend/
                           beaker), Writer (unicycle, beret, quill, notepad). animateRobot() runs every frame.
     world/models.js       loads the Blender .glb files (robots, player, buildings): glossy toy / satin materials + AO,
                           _Eyes/_Light/_Window materials by name, robot status -> clip (<Model>_<Status>) cross-fades
+    world/forest.js       draws the Blender plants: one InstancedMesh per look, only those in view, light versions far away
+                          and for shadows. The plant groups from nature.js still do the bumping, swaying and hiding
+    world/yards.js        swaps in the Blender yard props and points station.fx at the moving ones
+    world/culling.js      no shadows for stations out of view
     data/models.js        ROBOT_MODELS, PLAYER_MODEL, BUILDING_MODELS: which .glb replaces which code-made model
     world/player.js       the explorer character (leg/arm pivots for walk cycle)
     world/water.js        water shaders: sea (shallows, sun glints, beach foam), pond (real mirror via Reflector,
@@ -218,7 +223,7 @@ blender/                  Blender 4.2+ model scripts (tested with 5.3). README =
                           .glb export with the game's settings
   make_model.py           build one model inside Blender (set MODEL at the top, Run Script)
   build_all.py            build + export every model: blender -b -P blender/build_all.py [-- names] [--save]
-  models/                 planner, researcher, analyst, writer (robots), player, buildings (all 4 in one script)
+  models/                 planner, researcher, analyst, writer (robots), player, buildings (all 4 in one script), nature, yards
 frontend/public/models/   exported .glb files: robots/<agent>.glb, player.glb, buildings/<agent>.glb
 backend/
   app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
@@ -341,8 +346,9 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
 7. Fun extras: a full map (open with M), island secrets to find, gamepad support, public short messages.
 8. Done: Blender models for all 4 robots (6 status animations each), the player and the 4 buildings.
    The player is rigged with Idle/Walk/Run/Jump clips (blender/models/player.py).
-   Possible later: Blender yard props,
-   Draco/meshopt compression (all models are ~3.4 MB, ~1.3 MB gzipped).
+   Also done: Blender trees/bushes/rocks and yard props, robots 1.3x bigger (`ROBOT` in world/layout.js),
+   models glued per finish (avlib.flatten) and meshopt-packed (`npm run pack-models` after every Blender export).
+   Possible later: nicer lamps and signpost, agent logo signs on the houses, player hair and face, ground detail.
 9. Done: day/night toggle (world/daynight.js). Also done: robots wave/look at you/wobble when bumped,
    player landing squash + lean into turns (`squashAndLean` in systems.js) + idle stretch.
 10. Hosting: live on Vercel (frontend + backend as one project, `vercel.json`): https://agent-verse3d-d32f.vercel.app/

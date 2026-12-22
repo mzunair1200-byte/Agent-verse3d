@@ -16,6 +16,8 @@ import { input, IS_TOUCH } from '../input/input.js';
 import { useRun } from '../store/useRun.js';
 import { buildWorld } from './buildWorld.js';
 import { loadRobotModels, loadPlayerModel, loadBuildingModels } from './models.js';
+import { loadForest } from './forest.js';
+import { loadYards } from './yards.js';
 import { skyEnvironment } from './environment.js';
 import { createDayNight } from './daynight.js';
 import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
@@ -31,7 +33,7 @@ export default function Game() {
   const clock = useRef(0);
   const camTarget = useRef(new THREE.Vector3());
   const dayNight = useRef(null);
-  if (window.__av) window.__av.world = world; // ?debug handle for tests
+  if (window.__av) Object.assign(window.__av, { world, gl, scene, camera }); // ?debug handles for tests
 
   // Mount the world + sky + fog, and set up the "soft toy" lighting:
   //   - a sky environment map (environment.js): soft light from all around + reflections
@@ -57,11 +59,13 @@ export default function Game() {
   }, [scene, world, gl]);
 
   // Blender models (data/models.js) download in the background and replace the
-  // code-made robots, player and buildings as they arrive. Robots arrive with a
+  // code-made robots, player, buildings, plants and yard props as they arrive. Robots arrive with a
   // little puff so the swap looks intended.
   useEffect(() => {
     loadBuildingModels(world.stations);
     loadPlayerModel(world.player);
+    loadForest(world);
+    loadYards(world.stations);
     loadRobotModels(world.stations, (st) => world.fx.puff(st.npcPos.clone().setY(1.2), '#ffffff', 10, 0.6));
   }, [world]);
 
@@ -215,6 +219,7 @@ export default function Game() {
     animateStations(world, t, dt);
     world.fx.update(dt);
     camTarget.current.copy(stepCamera(world, camera, dt, portrait));
+    world.lookFrom(camera); // after the camera: only draw what it can see
     dayNight.current?.update(dt, t, camera);
   });
 
