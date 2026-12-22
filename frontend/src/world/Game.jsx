@@ -20,7 +20,8 @@ import { loadForest } from './forest.js';
 import { loadYards } from './yards.js';
 import { skyEnvironment } from './environment.js';
 import { createDayNight } from './daynight.js';
-import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera } from './systems.js';
+import { stepPlayer, stepProps, stepNature, stepZones, animateStations, stepCamera, FOUNTAIN_R } from './systems.js';
+import { createGuideArrow } from './guideArrow.js';
 import { ISLAND } from './layout.js';
 import { useSettings } from '../store/useSettings.js';
 import { AgentLogo } from '../ui/Logo.jsx';
@@ -30,6 +31,7 @@ const MARK = { idle: 'z', waiting: 'zZ', thinking: '•••', tool: '*', done:
 export default function Game() {
   const { scene, camera, gl, size } = useThree();
   const world = useMemo(() => buildWorld({ lite: IS_TOUCH }), []);
+  const guideArrow = useMemo(() => createGuideArrow(world, FOUNTAIN_R), [world]);
   const clock = useRef(0);
   const camTarget = useRef(new THREE.Vector3());
   const dayNight = useRef(null);
@@ -216,6 +218,7 @@ export default function Game() {
     stepNature(world, dt, t);
     world.reveal.step(dt);
     if (!world.reveal.active) stepZones(world); // no talk prompt before the robots are there
+    guideArrow(t);
     animateStations(world, t, dt);
     world.fx.update(dt);
     camTarget.current.copy(stepCamera(world, camera, dt, portrait));

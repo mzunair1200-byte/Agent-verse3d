@@ -2,6 +2,7 @@
 // controls list. Opened with the Menu button (top right) or the H key.
 import { playDemo } from '../events/demo.js';
 import { input } from '../input/input.js';
+import { useGuide } from '../store/useGuide.js';
 import { useRun } from '../store/useRun.js';
 import { useSettings } from '../store/useSettings.js';
 import Controls from './Controls.jsx';
@@ -21,6 +22,11 @@ export default function OptionsPanel() {
   const demo = () => {
     closeOptions();
     playDemo();
+  };
+
+  const guide = () => {
+    closeOptions();
+    useGuide.getState().restart();
   };
 
   const unstuck = () => {
@@ -68,6 +74,9 @@ export default function OptionsPanel() {
             <button className="btn small" onClick={demo} disabled={running}>
               Play recorded run
             </button>
+          </Row>
+          <Row label="New here?" hint="Three small steps to get going">
+            <button className="btn small" onClick={guide}>Show guide</button>
           </Row>
           <Row label="Stuck?" hint="Go back to the plaza">
             <button className="btn small" onClick={unstuck}>I'm stuck</button>

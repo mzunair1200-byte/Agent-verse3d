@@ -1,12 +1,14 @@
 // Log in / Sign up window. Opens when you try to use live mode (or press
-// "Log in" on the start screen / HUD). The demo never needs it.
+// "Log in" on the start screen / HUD). The recorded run never needs it, so it is offered here too.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
+import { playDemo } from '../events/demo.js';
 import { useRun } from '../store/useRun.js';
 
 export default function AuthModal() {
   const modal = useAuth((s) => s.modal);
   const reason = useAuth((s) => s.reason);
+  const wantsTask = useAuth((s) => !!s.pendingLive); // opened because they wanted to give a task
   const busy = useAuth((s) => s.busy);
   const error = useAuth((s) => s.error);
   const { closeAuth, switchMode, login, signup } = useAuth.getState();
@@ -86,6 +88,14 @@ export default function AuthModal() {
             {isSignup ? 'Log in' : 'Create an account'}
           </button>
         </p>
+        {wantsTask && (
+          <p className="auth-switch">
+            Just looking?{' '}
+            <button type="button" onClick={() => { closeAuth(); playDemo(); }}>
+              Watch a sample run
+            </button>
+          </p>
+        )}
       </form>
     </div>
   );

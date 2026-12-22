@@ -207,6 +207,9 @@ frontend/
                           Never render a second one in React: that made the bar restart and the page jump
     ui/Logo.jsx           <BrandMark/>, <Wordmark/>, <AgentLogo id/> (React wrappers)
     ui/logoSvg.js         the logo drawings as SVG text: main island mark + one badge per agent (own shape + symbol)
+    store/useGuide.js     guide for new players: walk -> task -> visit -> ready, moves on by what the player does;
+                          shown once per browser (localStorage `av_guide_done`), Options > "Show guide" restarts it
+    ui/Guide.jsx          its card (replaces the idle mission card);  world/guideArrow.js  the yellow ground arrow
     store/useLoad.js      counts model downloads (world/models.js load()) for the loading bar
     events/demo.js        replays data/demoRun.json (one real recorded run) through ingest(), no backend
     ui/Presentation.jsx   key P: camera follows the working agent, report opens itself; ui/DemoBadge.jsx

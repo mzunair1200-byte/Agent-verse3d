@@ -22,7 +22,7 @@ const SPEED = 6.5;
 const RUN_SPEED = 9.5;
 const GRAVITY = 24;
 const ZONE_R = 4.4; // distance from a robot that counts as "in its yard"
-const FOUNTAIN_R = 3.9;
+export const FOUNTAIN_R = 3.9;
 const PLAYER_MASS = 3; // how "heavy" the player feels when pushing props (kg-ish)
 
 const tmp = new THREE.Vector3();

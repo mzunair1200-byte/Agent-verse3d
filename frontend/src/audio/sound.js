@@ -41,6 +41,7 @@ export function initSound() {
   on('bump', () => fx.bump());
   on('travel', () => fx.travel());
   on('reveal', () => fx.reveal());
+  on('guide_step', () => fx.handoffLanded());
   on('building_up', (i) => fx.buildingUp(i));
 
   // the agents at work

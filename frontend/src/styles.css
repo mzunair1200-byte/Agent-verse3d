@@ -289,6 +289,23 @@ kbd {
 .stats span { border: 2px solid var(--ink); border-radius: 10px; padding: 4px 9px; font-size: var(--fs-s); font-weight: 700; background: var(--tint); }
 .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 
+/* the guide for new players (ui/Guide.jsx) */
+.guide { width: var(--panel-w); padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--warn-soft); }
+.guide-head { display: flex; align-items: center; gap: var(--sp-2); font: 600 var(--fs-xs) 'Fredoka', sans-serif; color: var(--muted); }
+.guide-head .link { margin-left: auto; padding: var(--sp-1); }
+.guide-dots { display: inline-flex; gap: 4px; }
+.guide-dots i { width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.guide-dots .now { background: var(--yellow); }
+.guide-dots .done { background: var(--ok); }
+.guide-body { animation: popCard 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.guide-body > b { display: block; margin-top: 2px; font-size: var(--fs-m); font-weight: 600; }
+.guide-body p { margin: 2px 0 0; font-size: var(--fs-s); font-weight: 700; line-height: 1.4; }
+.guide-body .quest-actions { margin-top: var(--sp-2); }
+.presentation .guide { display: none; }
+/* small screens have room for one card: the guide first, the mission card when the
+   guide is done. When a run goes wrong, the mission card takes the guide's place */
+@media (max-width: 700px), (max-height: 500px) { .guide ~ .mission:not(.trouble) { display: none; } .guide:has(~ .mission.trouble) { display: none; } }
+
 /* talk prompt */
 .talk-prompt {
   position: absolute;

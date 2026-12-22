@@ -15,6 +15,8 @@ import AgentsPanel from './AgentsPanel.jsx';
 import Panel from './Panel.jsx';
 import Analytics from './Analytics.jsx';
 import { MissionTimeline, TimelineButton } from './Timeline.jsx';
+import Guide from './Guide.jsx';
+import { useGuide } from '../store/useGuide.js';
 
 export default function Hud() {
   const started = useRun((s) => s.started);
@@ -23,6 +25,7 @@ export default function Hud() {
     <div className="hud">
       <TopBar />
       <div className="left-col">
+        <Guide />
         <MissionCard />
         <AgentsPanel />
         <MissionTimeline />
@@ -47,6 +50,7 @@ function MissionCard() {
   const openTask = useRun((s) => s.openTask);
   const hasReport = useRun((s) => !!s.liveReport);
   const showReport = useRun((s) => s.showReport);
+  const guided = useGuide((s) => !!s.step);
   // The connection dropped or never opened: offer a way on.
   const lost = phase !== 'running' && (link === 'error' || link === 'disconnected') && !!task && phase !== 'done';
 
@@ -57,10 +61,11 @@ function MissionCard() {
   else if (phase === 'done') quest = 'Run complete! Read the report.';
   else if (lost) quest = "Connection lost. Is the backend running?";
   else if (link === 'error' || link === 'disconnected') quest = "Can't reach the backend. Is it running?";
+  else if (guided) return null; // the guide's card says what to do
   else quest = 'Walk to the fountain and give the agents a task';
 
   return (
-    <Panel name="mission" title="Mission" className="mission">
+    <Panel name="mission" title="Mission" className={`mission ${notice || lost || failed ? 'trouble' : ''}`}>
       {/* Only shown on narrow screens, where the top bar has no room for the title. */}
       {task && <h1>{task}</h1>}
       <p className="quest-line">{quest}</p>
