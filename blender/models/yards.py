@@ -17,7 +17,6 @@ front of the building's centre, seen from the plaza.
 import math
 
 import avlib as L
-import bpy
 from avlib import on
 
 ANIMATED = False
@@ -53,23 +52,6 @@ def materials():
     )
 
 
-def label(name, text, size, material, loc, rot, depth=0.012):
-    """Raised lettering (Blender's own font), centred on loc and facing the front."""
-    cu = bpy.data.curves.new(name, "FONT")
-    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u = text, size, depth, "CENTER", "CENTER", 2
-    cu.offset = size * 0.022  # a little bolder
-    tmp = bpy.data.objects.new(name, cu)
-    bpy.context.scene.collection.objects.link(tmp)
-    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(tmp)
-    bpy.data.curves.remove(cu)
-    import bmesh
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bpy.data.meshes.remove(me)
-    return L._finish(name, bm, material, loc, rot, 1.0, smooth=False)
-
-
 # ---------------------------------------------------------------------------
 # Planner
 # ---------------------------------------------------------------------------
@@ -95,7 +77,7 @@ def task_board(m, f):
     for k, (text, key) in enumerate((("TO DO", "planner"), ("DOING", "amber"), ("DONE", "green"))):
         x = -0.79 + k * 0.79
         L.rbox(f"Head{k}", (0.68, 0.04, 0.23), m[key], loc=f.p(x, -0.1, 2.47), rot=f.r(), r=0.05, steps=2)
-        label(f"Text{k}", text, 0.15, m["paper"], f.p(x, -0.128, 2.47), f.r(90, 0, 0))
+        L.label(f"Text{k}", text, 0.15, m["paper"], f.p(x, -0.128, 2.47), f.r(90, 0, 0))
         if k:
             L.rbox(f"Divide{k}", (0.02, 0.02, 1.36), m["wood3"], loc=f.p(x - 0.395, -0.095, 1.84), rot=f.r(), r=0.0)
     notes = [(0, 0, "n_yellow", -4), (0, 1, "n_pink", 3), (1, 0, "n_blue", 5), (2, 0, "n_green", -3), (2, 1, "n_green", 4)]
@@ -337,7 +319,7 @@ def ink_bottle(m, f):
     L.cyl("BottleCollar", 0.24, 0.09, m["gold"], loc=f.p(0, 0, 0.75), seg=24)
     L.cyl("BottleInk", 0.18, 0.02, m["ink"], loc=f.p(0, 0, 0.79), seg=20, bevel=0.0)
     L.slab("BottleLabel", L.rrect_pts(0.46, 0.26, 0.05), 0.03, m["paper"], loc=f.p(0, -0.435, 0.27), rot=f.r(90, 0, 0), bevel=0.01)
-    label("BottleText", "INK", 0.17, m["ink"], f.p(0, -0.456, 0.265), f.r(90, 0, 0))
+    L.label("BottleText", "INK", 0.17, m["ink"], f.p(0, -0.456, 0.265), f.r(90, 0, 0))
     # the quill: a curved shaft and a soft feather with a few notches
     shaft = [f.p(0.0, 0, 0.66), f.p(0.12, 0.05, 1.15), f.p(0.34, 0.1, 1.72), f.p(0.68, 0.14, 2.2)]
     L.tube("QuillShaft", shaft, 0.024, m["wood3"], seg=7, per=5, r_end=0.01)

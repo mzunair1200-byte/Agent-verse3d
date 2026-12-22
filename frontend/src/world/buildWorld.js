@@ -54,9 +54,9 @@ export function buildWorld({ lite }) {
   const reveal = createReveal({ root, island, stations, fx }); // last: it needs the finished world
 
   // Called every frame once the camera has moved.
-  const world = { root, sun, colliders, island, stations, player, physics, props, fx, body, reveal };
+  const world = { root, sun, colliders, island, stations, player, physics, props, fx, body, reveal, stamps: [] };
   world.lookFrom = (camera, farFrom) => {
-    world.forest?.update(camera, farFrom); // forest.js, once the plants have loaded
+    for (const update of world.stamps) update(camera, farFrom); // forest.js, once its models have loaded
     cullStationShadows(stations, camera);
   };
   return world;

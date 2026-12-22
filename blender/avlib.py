@@ -540,6 +540,23 @@ def rbox(name, size, material, loc=(0, 0, 0), rot=(0, 0, 0), r=0.03, steps=3, sc
 # Small reusable pieces
 # ---------------------------------------------------------------------------
 
+def label(name, text, size, material, loc, rot, depth=0.012, curve=2):
+    """Raised lettering (Blender's own font), centred on loc and facing the front.
+    depth=0 gives flat letters (far fewer triangles)."""
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u = text, size, depth, "CENTER", "CENTER", curve
+    cu.offset = size * 0.022  # a little bolder
+    tmp = bpy.data.objects.new(name, cu)
+    bpy.context.scene.collection.objects.link(tmp)
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(cu)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    return _finish(name, bm, material, loc, rot, 1.0, smooth=False)
+
+
 class Frame:
     """A local coordinate frame, for placing parts relative to something tilted.
 

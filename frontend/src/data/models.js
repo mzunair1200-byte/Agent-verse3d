@@ -30,5 +30,8 @@ export const BUILDING_MODELS = {
  *  picks a random variant for each spot on the island. */
 export const NATURE_MODEL = 'models/nature.glb';
 
+/** Lamps and the signpost (blender/models/plaza.py), see world/forest.js. */
+export const PLAZA_MODEL = 'models/plaza.glb';
+
 /** What stands in the four yards: one node per station (blender/models/yards.py), see world/yards.js. */
 export const YARDS_MODEL = 'models/yards.glb';

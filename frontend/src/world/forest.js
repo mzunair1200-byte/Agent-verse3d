@@ -1,4 +1,4 @@
-// Draws the Blender plants and rocks (nature.glb).
+// Draws the Blender plants and rocks (nature.glb), and the lamps and signpost (plaza.glb).
 //
 // Simple version: the island first grows simple code-made plants (nature.js). When the
 // Blender file arrives, each plant picks a look ("Oak_B") and its code-made shape is
@@ -11,9 +11,11 @@
 // far away use a light version of the model ("Oak_A_Far", about a third of the triangles).
 // Shadows are always drawn from the light version: nobody can tell from a shadow.
 import * as THREE from 'three';
-import { NATURE_MODEL } from '../data/models.js';
+import { AGENTS } from '../data/agents.js';
+import { NATURE_MODEL, PLAZA_MODEL } from '../data/models.js';
 import { SPOTS } from './layout.js';
 import { load, dress } from './models.js';
+import { M } from './toolkit.js';
 
 // Which looks each kind of plant can get. Listed twice = twice as likely.
 const LOOKS = {
@@ -25,41 +27,53 @@ const LOOKS = {
   stump: ['Stump'],
   mushrooms: ['Mushrooms_A', 'Mushrooms_B'],
 };
+for (const { name } of Object.values(AGENTS)) LOOKS[`lamp_${name}`] = [`Lamp_${name}`]; // each path's lamps fly its agent's flag
 const LEAF = { Oak_A: '#57b84f', Oak_B: '#8ccb4c', Oak_Blossom: '#ff9dc2', Bush_B: '#8ccb4c' }; // colour of falling leaves
 const ROCK_R = 0.68; // how wide the Blender rocks are; code-made ones differ in size, so we scale to match
 const FAR = 26; // metres from the camera where the light version takes over
 const NEAR_POND = 15; // plants this close to the pond show up in its mirror, even behind the camera
 
-/** Download the plants and swap them in. Sets world.forest = { update(camera) }. */
+/** Download the plants, lamps and signpost and swap them in. Each adds an update(camera) to world.stamps. */
 export function loadForest(world) {
+  const { root, island, stamps } = world;
   load(NATURE_MODEL, 'plants', (gltf) => {
-    world.forest = createForest(world.root, world.island, gltf.scene);
+    dress(gltf.scene, 'building'); // satin, painted by vertex colours
+    stamps.push(createForest(root, island.plants, island.sway, gltf.scene));
+  });
+  load(PLAZA_MODEL, 'lamps and signpost', (gltf) => {
+    const sign = gltf.scene.getObjectByName('Signpost');
+    // The lantern glass shares the bulbs' material, so daynight.js brightens it at night.
+    dress(gltf.scene, 'building', (name) => (name === 'Lamp_Window' ? M('#fff3b0', '#ffd76a') : null));
+    stamps.push(createForest(root, island.lamps, [], gltf.scene));
+    island.sign.clear();
+    sign.position.set(0, 0, 0);
+    island.sign.add(sign);
   });
 }
 
-function createForest(root, island, model) {
-  dress(model, 'building'); // satin, painted by vertex colours
+function createForest(root, plantList, sway, model) {
   model.updateMatrixWorld(true);
 
   // Sort the plants by look.
   const byLook = new Map();
   const count = {};
-  for (const info of island.plants) {
+  for (const info of plantList) {
     const looks = LOOKS[info.plant];
     const n = (count[info.plant] = (count[info.plant] ?? -1) + 1);
     const look = looks[n % looks.length];
     const g = info.group;
     for (const child of g.children) child.visible = false; // the code-made shape
-    const shade = 0.93 + ((n * 0.618) % 1) * 0.14; // no two neighbours exactly the same green
+    const lamp = info.plant.startsWith('lamp');
+    const shade = lamp ? 1 : 0.93 + ((n * 0.618) % 1) * 0.14; // no two neighbours exactly the same green
     const plant = {
       g,
       grow: info.plant === 'rock' ? info.collider / 1.05 / ROCK_R : 1,
-      tint: new THREE.Color(shade * (0.97 + ((n * 0.37) % 1) * 0.08), shade, shade * 0.98),
+      tint: lamp ? new THREE.Color(1, 1, 1) : new THREE.Color(shade * (0.97 + ((n * 0.37) % 1) * 0.08), shade, shade * 0.98),
       pond: Math.hypot(g.position.x - SPOTS.pond[0], g.position.z - SPOTS.pond[1]) < NEAR_POND,
     };
     if (!byLook.has(look)) byLook.set(look, []);
     byLook.get(look).push(plant);
-    const s = island.sway.find((x) => x.g === g);
+    const s = sway.find((x) => x.g === g);
     if (s && LEAF[look]) s.leaf = LEAF[look];
   }
 
@@ -135,7 +149,7 @@ function createForest(root, island, model) {
       }
     }
   }
-  return { update };
+  return update;
 }
 
 // A mesh that throws a shadow but is never seen itself. The sun's shadow picture is taken

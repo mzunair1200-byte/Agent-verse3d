@@ -30,5 +30,8 @@ export const SPOTS = {
   picnic: [-11.5, 22.5, 3],
 };
 
+export const SIGN = [3.6, 3.0]; // the signpost by the fountain (blender/models/plaza.py aims its arrows from here)
+export const LAMP_OUT = 2.1; // metres from the middle of a path to its lamps
+
 // Where the player starts (and where "I'm stuck" sends them): the plaza, facing the camera.
 export const SPAWN = { x: -3.5, z: 4.5, ry: 0.6 };

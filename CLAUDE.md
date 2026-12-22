@@ -179,7 +179,7 @@ frontend/
                           beaker), Writer (unicycle, beret, quill, notepad). animateRobot() runs every frame.
     world/models.js       loads the Blender .glb files (robots, player, buildings): glossy toy / satin materials + AO,
                           _Eyes/_Light/_Window materials by name, robot status -> clip (<Model>_<Status>) cross-fades
-    world/forest.js       draws the Blender plants: one InstancedMesh per look, only those in view, light versions far away
+    world/forest.js       draws the Blender plants and lamps: one InstancedMesh per look, only those in view, light versions far away
                           and for shadows. The plant groups from nature.js still do the bumping, swaying and hiding
     world/yards.js        swaps in the Blender yard props and points station.fx at the moving ones
     world/culling.js      no shadows for stations out of view
@@ -223,7 +223,7 @@ blender/                  Blender 4.2+ model scripts (tested with 5.3). README =
                           .glb export with the game's settings
   make_model.py           build one model inside Blender (set MODEL at the top, Run Script)
   build_all.py            build + export every model: blender -b -P blender/build_all.py [-- names] [--save]
-  models/                 planner, researcher, analyst, writer (robots), player, buildings (all 4 in one script), nature, yards
+  models/                 planner, researcher, analyst, writer (robots), player, buildings (all 4 in one script), nature, yards, plaza
 frontend/public/models/   exported .glb files: robots/<agent>.glb, player.glb, buildings/<agent>.glb
 backend/
   app/main.py             FastAPI app, CORS (localhost + private LAN), routers, /health
@@ -348,7 +348,8 @@ Suggested order (not decided yet): 1 and 2 first because they are small and usef
    The player is rigged with Idle/Walk/Run/Jump clips (blender/models/player.py).
    Also done: Blender trees/bushes/rocks and yard props, robots 1.3x bigger (`ROBOT` in world/layout.js),
    models glued per finish (avlib.flatten) and meshopt-packed (`npm run pack-models` after every Blender export).
-   Possible later: nicer lamps and signpost, agent logo signs on the houses, player hair and face, ground detail.
+   Lamps (2 per path, flag in the agent's colour) and the signpost are Blender too (`plaza.glb`).
+   Possible later: agent logo signs on the houses, player hair and face, ground detail.
 9. Done: day/night toggle (world/daynight.js). Also done: robots wave/look at you/wobble when bumped,
    player landing squash + lean into turns (`squashAndLean` in systems.js) + idle stretch.
 10. Hosting: live on Vercel (frontend + backend as one project, `vercel.json`): https://agent-verse3d-d32f.vercel.app/

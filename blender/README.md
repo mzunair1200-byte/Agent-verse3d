@@ -1,6 +1,6 @@
 # Blender → AgentVerse 3D
 
-Almost every 3D model in the game comes from here (lamps, benches, crates, balls and grass are still made in code):
+Almost every 3D model in the game comes from here (benches, crates, balls and grass are still made in code):
 
 | Model | Script | Exported to (`frontend/public/models/`) | In the game |
 |---|---|---|---|
@@ -11,6 +11,7 @@ Almost every 3D model in the game comes from here (lamps, benches, crates, balls
 | Player (explorer kid) | `models/player.py` | `player.glb` | Rigged, 5 animations: Idle, Walk, Run, Jump (the game blends them from your speed) and Stretch (now and then while standing still) |
 | 4 station buildings | `models/buildings.py` | `buildings/<agent>.glb` | tower, library, lab, cottage |
 | Trees, bushes, rocks, stump, mushrooms | `models/nature.py` | `nature.glb` | 16 plants, one node each. Trees and bushes also have a light `<name>_Far` twin for far away and for shadows |
+| Lamps and signpost | `models/plaza.py` | `plaza.glb` | A lamp per agent (its flag shows whose path you are on) and the signpost by the fountain |
 | The four yards | `models/yards.py` | `yards.glb` | task board, war table, books, telescope, globe, computer, lab bench, pencil, ink bottle, letterbox... Moving parts are their own nodes |
 
 The models are **written as Python** (Blender's `bpy`), not clicked together. That means:
@@ -36,7 +37,7 @@ Needs **Blender 4.2 or newer** (tested with 5.3).
 1. `git pull` in `E:\web semester project\Agent-verse3d`.
 2. Open Blender → **File → New → General**. Delete the default cube, camera and light (A, then X) if you like; the script ignores them.
 3. **Scripting** tab → **Text → Open** → pick `blender\make_model.py`.
-4. At the top, set `MODEL = "planner"` (or `researcher`, `analyst`, `writer`, `player`, `buildings`, `nature`, `yards`).
+4. At the top, set `MODEL = "planner"` (or `researcher`, `analyst`, `writer`, `player`, `buildings`, `nature`, `yards`, `plaza`).
 5. Press **▶ Run Script** (Alt+P). The model appears in its own collection and its `.glb` is written into the game.
 6. Back in **Layout**: **Numpad 1** = front view (its face), **Space** = play.
    To see the other animations: select the rig → **Dope Sheet → Action Editor** → pick `Planner_Thinking`, `Planner_Error`...

@@ -13,7 +13,7 @@ Running it again rebuilds that model from scratch, so do your hand edits AFTER
 your last run (or edit the model's script in blender/models/ and re-run).
 """
 
-MODEL = "planner"  # planner | researcher | analyst | writer | player | buildings | nature | yards
+MODEL = "planner"  # planner | researcher | analyst | writer | player | buildings | nature | yards | plaza
 EXPORT = True  # also write the .glb for the game
 JOIN = True  # merge parts per bone + material (lighter in the game). False = every part stays separate.
 

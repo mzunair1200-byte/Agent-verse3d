@@ -126,9 +126,9 @@ export function createDayNight({ scene, world, gl }) {
   const poolTex = radialTexture('rgba(255,196,110,0.55)', 'rgba(255,170,80,0)');
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const poolGeo = new THREE.PlaneGeometry(4.4, 4.4).rotateX(-Math.PI / 2);
-  for (const p of world.island.lamps) {
+  for (const { group } of world.island.lamps) {
     const m = new THREE.Mesh(poolGeo, poolMat);
-    m.position.set(p.x, 0.04, p.z);
+    m.position.set(0, 0, 0.5).applyQuaternion(group.quaternion).add(group.position).setY(0.04); // below the lantern
     m.renderOrder = 1;
     world.root.add(m);
   }

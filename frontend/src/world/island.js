@@ -7,8 +7,8 @@
 // Trees and bushes also go into `sway`: systems.js makes them wobble when hit.
 import * as THREE from 'three';
 import { AGENTS } from '../data/agents.js';
-import { add, addOrganic, fuse, lumpy, merge, placed, M, rnd, canvasTex, surface, FONT, INK } from './toolkit.js';
-import { ISLAND, PLAZA_R, SPOTS } from './layout.js';
+import { add, addOrganic, fuse, lumpy, merge, placed, M, rnd, surface } from './toolkit.js';
+import { ISLAND, LAMP_OUT, PLAZA_R, SIGN, SPOTS } from './layout.js';
 import { oak, pine, palm, bush, rock, stump, mushrooms, bench } from './nature.js';
 import { createWater } from './water.js';
 
@@ -41,7 +41,7 @@ export function buildIsland(root, colliders, lite) {
     patch.userData.pad = size;
   }
 
-  const lamps = []; // lamp post positions
+  const lamps = []; // the lamp posts: { group, plant }, like the plants below
   // --- stepping-stone paths + lamp posts to each station ----------------
   const agents = Object.values(AGENTS);
   const stones = []; // where each stepping stone goes; drawn as one InstancedMesh below
@@ -57,21 +57,22 @@ export function buildIsland(root, colliders, lite) {
       s.updateMatrix();
       stones.push(s.matrix);
     }
-    const px = Math.cos(ang) * 1.6;
-    const pz = -Math.sin(ang) * 1.6;
-    for (const d of [8.6, 13.2]) {
-      for (const sgn of [1, -1]) {
-        const g = new THREE.Group();
-        g.position.set(Math.sin(ang) * d + px * sgn, 0, Math.cos(ang) * d + pz * sgn);
-        add(g, new THREE.CylinderGeometry(0.08, 0.1, 2.4, 8), '#3f3a52', { y: 1.2 });
-        add(g, new THREE.CylinderGeometry(0.16, 0.18, 0.2, 8), '#3f3a52', { y: 0.1 });
-        add(g, new THREE.SphereGeometry(0.26, 12, 10), '#fff3b0', { y: 2.5, emissive: '#ffd76a' });
-        lamps.push(g.position); // daynight.js puts a warm light pool under each one
-        add(g, new THREE.ConeGeometry(0.34, 0.3, 6), '#3f3a52', { y: 2.78 });
-        root.add(fuse(g));
-        occluders.push(g);
-        solid(g.position.x, g.position.z, 0.2);
-      }
+    // Two lamps per path, one on each side. The far one stands across from the robot
+    // (which waits on the path's other side), so it never blocks your view of it.
+    for (const [d, side] of [[8.4, -1], [13.0, 1]]) {
+      const g = new THREE.Group();
+      g.position.set(Math.sin(ang) * d + Math.cos(ang) * LAMP_OUT * side, 0, Math.cos(ang) * d - Math.sin(ang) * LAMP_OUT * side);
+      g.rotation.y = ang - (Math.PI / 2) * side; // the lantern hangs over the path
+      g.userData.tall = 2.5; // for the camera: it only hides if it really is in the way
+      g.userData.wide = 0.9;
+      add(g, new THREE.CylinderGeometry(0.07, 0.09, 2.2, 8), '#8a5a3b', { y: 1.1 });
+      add(g, new THREE.BoxGeometry(0.05, 0.05, 0.55), '#4a4463', { y: 2.08, z: 0.26 });
+      add(g, new THREE.SphereGeometry(0.15, 12, 10), '#fff3b0', { y: 1.7, z: 0.52, emissive: '#ffd76a' });
+      add(g, new THREE.ConeGeometry(0.2, 0.14, 12), '#4a4463', { y: 1.89, z: 0.52 });
+      root.add(fuse(g));
+      lamps.push({ group: g, plant: `lamp_${a.name}` });
+      occluders.push(g);
+      solid(g.position.x, g.position.z, 0.2);
     }
   }
 
@@ -110,31 +111,15 @@ export function buildIsland(root, colliders, lite) {
   }
 
   // --- signpost pointing at each station --------------------------------
-  const sp = new THREE.Group();
-  sp.position.set(3.6, 0, 3.0);
-  root.add(sp);
-  solid(3.6, 3.0, 0.3);
-  add(sp, new THREE.CylinderGeometry(0.09, 0.11, 3.0, 8), '#8a5a3b', { y: 1.5, outline: 0.06 });
-  [['researcher', 2.55], ['analyst', 2.05], ['writer', 1.55], ['planner', 3.05]].forEach(([id, y]) => {
-    const a = AGENTS[id];
-    const ang = Math.atan2(a.pos[0] - 3.6, a.pos[1] - 3.0);
-    const tex = canvasTex(256, 64, (c) => {
-      c.fillStyle = '#f7e7c6';
-      c.fillRect(0, 0, 256, 64);
-      c.fillStyle = a.color;
-      c.fillRect(0, 0, 14, 64);
-      c.fillStyle = INK;
-      c.font = `900 30px ${FONT}`;
-      c.fillText(a.place.toUpperCase() + '  →', 26, 43);
-    });
-    const wood = M('#e8d3ab');
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 0.06), [
-      wood, wood, wood, wood, surface({ map: tex }), wood,
-    ]);
-    board.position.set(Math.sin(ang) * 0.7, y, Math.cos(ang) * 0.7);
-    board.rotation.y = ang - Math.PI / 2;
-    board.castShadow = true;
-    sp.add(board);
+  // A plain post with four coloured arrows, until plaza.glb brings the lettered one.
+  const sign = new THREE.Group();
+  sign.position.set(SIGN[0], 0, SIGN[1]);
+  root.add(sign);
+  solid(...SIGN, 0.35);
+  add(sign, new THREE.CylinderGeometry(0.09, 0.11, 3.9, 8), '#8a5a3b', { y: 1.95 });
+  agents.forEach((a, i) => {
+    const ang = Math.atan2(a.pos[0] - SIGN[0], a.pos[1] - SIGN[1]);
+    add(sign, new THREE.BoxGeometry(1.9, 0.44, 0.1), a.color, { x: Math.sin(ang) * 0.85, y: 3.4 - i * 0.5, z: Math.cos(ang) * 0.85, ry: ang - Math.PI / 2 });
   });
 
   // The pond's water ellipse (POND_R wide, 85% of that deep) and how deep you can wade.
@@ -210,7 +195,7 @@ export function buildIsland(root, colliders, lite) {
       if (segDist(x, z, a.pos[0], a.pos[1]) < 2.2 + room) return false; // keep paths open
     }
     for (const [sx, sz, sr] of Object.values(SPOTS)) if (Math.hypot(x - sx, z - sz) < sr + room) return false;
-    if (Math.hypot(x - 3.6, z - 3) < 1.5) return false; // signpost
+    if (Math.hypot(x - SIGN[0], z - SIGN[1]) < 1.5) return false; // signpost
     for (const p of placed_) if (Math.hypot(x - p.x, z - p.z) < p.r + room) return false;
     return true;
   };
@@ -385,5 +370,5 @@ export function buildIsland(root, colliders, lite) {
   add(dock, new THREE.BoxGeometry(1.1, 0.12, 2.6), '#f7e7c6', { x: 2.2, y: -0.55, z: 4.8 });
   fuse(dock);
 
-  return { crystal, props: occluders, clouds, sway, plants, ground, water, sand, pond: pondInfo, lamps, cloudMat };
+  return { crystal, props: occluders, clouds, sway, plants, ground, water, sand, pond: pondInfo, lamps, sign, cloudMat };
 }

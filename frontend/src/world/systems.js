@@ -689,7 +689,8 @@ export function stepCamera(w, camera, dt, portrait) {
   for (const o of w.island.props) {
     o.visible = segs.every((seg) => {
       seg.closestPointToPoint(o.position, true, pt);
-      const blocks = Math.hypot(pt.x - o.position.x, pt.z - o.position.z) < 2.4 && pt.y < 4.5 && pt.distanceTo(seg.end) > 1.2;
+      const { wide = 2.4, tall = 4.5 } = o.userData;
+      const blocks = Math.hypot(pt.x - o.position.x, pt.z - o.position.z) < wide && pt.y < tall && pt.distanceTo(seg.end) > 1.2;
       return !blocks;
     });
   }
