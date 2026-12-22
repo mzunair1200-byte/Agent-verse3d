@@ -8,10 +8,10 @@
 //   Analyst    squircle + bars with a rising arrow
 //   Writer     page     + a pencil
 //
-// They are text (not React) so the same drawing can be used by the React UI, the static
-// splash in index.html and public/favicon.svg. Flat colours only (no ids or gradients), which
+// They are text (not React) so the same drawing can be used by the React UI, the loading
+// screen (src/loading) and public/favicon.svg. Flat colours only (no ids or gradients), which
 // means any number of copies can sit on one page without clashing.
-// Class names starting with "bm-" are animated in styles.css (and in the index.html splash).
+// Class names starting with "bm-" are animated in src/loading/loading.css.
 import { AGENTS } from '../data/agents.js';
 
 export const INK = '#2b2440';

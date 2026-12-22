@@ -202,7 +202,9 @@ frontend/
     ui/Minimap.jsx        canvas minimap (rotated to match the camera)
     ui/Joystick.jsx       touch joystick + jump button
     ui/StartScreen.jsx    title screen with controls
-    ui/LoadingScreen.jsx  loading screen over the island: orbiting agent badges light up as robots really load
+    loading/              the ONE loading screen. markup.js + loading.css are written into index.html by
+                          vite.config.js (visible before any JS); loading.js moves its bar and lights the badges.
+                          Never render a second one in React: that made the bar restart and the page jump
     ui/Logo.jsx           <BrandMark/>, <Wordmark/>, <AgentLogo id/> (React wrappers)
     ui/logoSvg.js         the logo drawings as SVG text: main island mark + one badge per agent (own shape + symbol)
     store/useLoad.js      counts model downloads (world/models.js load()) for the loading bar
@@ -304,7 +306,7 @@ Done:
   to on real speakers, so levels may need a tweak (music fader in `engine.js`, effects fader `sfx` there too).
 - Branding: logos in `ui/logoSvg.js` (main island mark, four agent badges), used in the top bar, agent cards, hotbar,
   yard labels, dialog, title screen, loading screen; `public/favicon.svg` is generated from the same drawing.
-  The static splash in `index.html` and `ui/LoadingScreen.jsx` look the same on purpose (no jump between them).
+  The loading screen (`src/loading`) uses the same drawings; the build writes them into `index.html`.
 
 - Researcher web search (idea 5, first half): `llm.search()` + `read_search()` turn Groq's search log into real links;
   `runner.add_sources()` drops links to pages nobody opened and appends "## Sources". If the search fails the run goes on

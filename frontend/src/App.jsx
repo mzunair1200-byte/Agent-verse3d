@@ -7,7 +7,6 @@ import Hud from './ui/Hud.jsx';
 import Dialog from './ui/Dialog.jsx';
 import Joystick from './ui/Joystick.jsx';
 import StartScreen from './ui/StartScreen.jsx';
-import LoadingScreen from './ui/LoadingScreen.jsx';
 import ReportModal from './ui/ReportModal.jsx';
 import AuthModal from './ui/AuthModal.jsx';
 import TaskModal from './ui/TaskModal.jsx';
@@ -69,7 +68,6 @@ export default function App() {
       <OptionsPanel />
       <AuthModal />
       <StartScreen />
-      <LoadingScreen />
       <DemoBadge />
       <Presentation />
     </div>

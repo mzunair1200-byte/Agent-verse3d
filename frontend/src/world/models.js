@@ -52,20 +52,20 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // unpacks `n
 
 /** Download a model; on failure just warn (the code-made version stays). */
 export function load(path, what, onLoad) {
-  const finished = trackAsset(what); // the loading screen counts these
+  const { progress, finish } = trackAsset(what); // for the loading screen
   loader.load(
     `${import.meta.env.BASE_URL}${path}`,
     (gltf) => {
       try {
         onLoad(gltf);
       } finally {
-        finished();
+        finish();
       }
     },
-    undefined,
+    progress,
     (err) => {
       console.warn(`Could not load ${path}; keeping the built-in ${what}.`, err);
-      finished();
+      finish();
     },
   );
 }

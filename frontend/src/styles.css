@@ -27,8 +27,6 @@
   --warn-soft: #ffedb7;
   --pad: 16px; /* the one reading edge inside every window */
   --sky-flat: #7cc4f5;
-  /* The loading sky. Eased: slow at both ends, so no band shows where the fade stops. */
-  --sky: linear-gradient(#5fb4f2 0.0%, #61b5f2 7.1%, #68b9f3 14.3%, #71bef4 21.4%, #7cc4f6 28.6%, #89cbf8 35.7%, #96d2f9 42.9%, #a2d8fa 50.0%, #acddfb 57.1%, #b8e3fc 64.3%, #c6e9fd 71.4%, #d3eefe 78.6%, #def3fe 85.7%, #e6f6ff 92.9%, #e9f7ff 100.0%);
   --r: 18px;
   --edge: 3px solid var(--ink);
   --pop: 0 5px 0 var(--ink);
@@ -833,69 +831,9 @@ h1, h2, h3, .banner-title { text-wrap: balance; }
 .logo-mark svg, .agent-logo svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .start-mark { display: block; margin: -6px auto 2px; }
 @keyframes logo-pulse { 50% { transform: scale(1.14) rotate(-5deg); } }
-/* The main mark, when it is "alive": the island bobs, its shadow breathes, the four agents pop in turn. */
-.logo-mark.alive .bm-island { animation: bm-bob 2.4s ease-in-out infinite alternate; }
-.logo-mark.alive .bm-shadow { transform-box: fill-box; transform-origin: center; animation: bm-shadow 2.4s ease-in-out infinite alternate; }
-.logo-mark.alive .bm-crystal, .logo-mark.alive [class^="bm-n"] { transform-box: fill-box; transform-origin: center; }
-.logo-mark.alive .bm-crystal { animation: bm-crystal 1.6s ease-in-out infinite; }
-.logo-mark.alive .bm-n1 { animation: bm-pop 2.4s ease-in-out 0s infinite; }
-.logo-mark.alive .bm-n2 { animation: bm-pop 2.4s ease-in-out 0.3s infinite; }
-.logo-mark.alive .bm-n3 { animation: bm-pop 2.4s ease-in-out 0.6s infinite; }
-.logo-mark.alive .bm-n4 { animation: bm-pop 2.4s ease-in-out 0.9s infinite; }
-@keyframes bm-bob { to { transform: translateY(-5px); } }
-@keyframes bm-shadow { to { transform: scale(0.88); opacity: 0.1; } }
-@keyframes bm-crystal { 50% { transform: scale(1.18); } }
-@keyframes bm-pop { 0%, 22%, 100% { transform: scale(1); } 10% { transform: scale(1.3); } }
 @media (prefers-reduced-motion: reduce) {
-  .logo-mark.alive *, .agent-card .agent-dot, .slot .slot-dot { animation: none !important; }
+  .agent-card .agent-dot, .slot .slot-dot { animation: none !important; }
 }
-
-/* ---- Loading screen (same look as the static splash in index.html) ---- */
-.loading {
-  position: fixed; inset: 0; z-index: 90; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center;
-  background: var(--sky);
-  transition: opacity 0.6s ease, transform 0.6s ease;
-}
-.loading.leaving { opacity: 0; transform: scale(1.06); pointer-events: none; }
-.ld-clouds i { position: absolute; left: -200px; height: 44px; width: 150px; border-radius: 99px; background: #fff; opacity: 0.85; animation: ld-cloud 38s linear infinite; }
-.ld-clouds i::before, .ld-clouds i::after { content: ''; position: absolute; background: #fff; border-radius: 50%; }
-.ld-clouds i::before { width: 64px; height: 64px; left: 22px; top: -30px; }
-.ld-clouds i::after { width: 48px; height: 48px; left: 70px; top: -20px; }
-.ld-clouds i:nth-child(1) { top: 12%; animation-duration: 42s; }
-.ld-clouds i:nth-child(2) { top: 34%; transform: scale(0.7); animation-duration: 55s; animation-delay: -20s; opacity: 0.6; }
-.ld-clouds i:nth-child(3) { top: 70%; transform: scale(1.2); animation-duration: 48s; animation-delay: -34s; opacity: 0.7; }
-@keyframes ld-cloud { to { left: 110vw; } }
-.ld-plane { position: absolute; width: 54px; left: -80px; top: 24%; animation: ld-plane 7s ease-in-out 1s infinite; }
-@keyframes ld-plane { 0% { left: -80px; top: 30%; transform: rotate(-8deg); } 50% { top: 18%; transform: rotate(6deg); } 100% { left: 110vw; top: 26%; transform: rotate(-4deg); } }
-
-.ld-stage { --r: 132px; position: relative; width: 300px; height: 300px; display: grid; place-items: center; }
-.ld-ring { position: absolute; inset: 0; animation: ld-spin 16s linear infinite; }
-.ld-orbit { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--ang)) translateY(calc(var(--r) * -1)); }
-.ld-orbit.o0 { --ang: 0deg; } .ld-orbit.o1 { --ang: 90deg; } .ld-orbit.o2 { --ang: 180deg; } .ld-orbit.o3 { --ang: 270deg; }
-/* The badge cancels the ring's turn (and its own slot angle) so it always stays upright. */
-.ld-badge { --a: calc(var(--ang) * -1); position: absolute; left: -23px; top: -23px; display: block; width: 46px; height: 46px; filter: grayscale(1) opacity(0.45); transition: filter 0.4s; animation: ld-upright 16s linear infinite; }
-.ld-orbit.lit .ld-badge { filter: none; animation: ld-upright 16s linear infinite, ld-lit 0.6s cubic-bezier(0.2, 1.8, 0.4, 1); }
-@keyframes ld-spin { to { transform: rotate(360deg); } }
-@keyframes ld-upright { from { transform: rotate(var(--a)); } to { transform: rotate(calc(var(--a) - 360deg)); } }
-@keyframes ld-lit { 0% { scale: 0.6; } 60% { scale: 1.35; } 100% { scale: 1; } }
-.ld-mark { position: relative; }
-
-.ld-title { font-size: var(--fs-xl); }
-.ld-bar { width: min(340px, 78vw); height: 18px; border: var(--edge); border-radius: 99px; background: #fff; box-shadow: var(--pop); overflow: hidden; margin-top: 8px; }
-.ld-bar i { display: block; height: 100%; border-radius: 99px; transition: width 0.45s ease; background: repeating-linear-gradient(-45deg, var(--brand) 0 12px, #a78bfa 12px 24px); background-size: 34px 34px; animation: ld-stripes 0.8s linear infinite; }
-@keyframes ld-stripes { to { background-position: 34px 0; } }
-.ld-status { margin: 2px 0 0; font-weight: 800; font-size: var(--fs-m); color: var(--ink); }
-.ld-tip { margin: 10px 0 0; min-height: 22px; max-width: 420px; font-weight: 700; font-size: var(--fs-s); color: var(--muted); animation: ld-tip 0.5s ease; }
-.ld-tip b { background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; padding: 0 6px; margin-right: 6px; font-family: 'Fredoka', sans-serif; font-size: var(--fs-xs); }
-@keyframes ld-tip { from { opacity: 0; transform: translateY(6px); } }
-@media (max-width: 520px), (max-height: 560px) {
-  .ld-stage { --r: 100px; width: 230px; height: 230px; }
-  .ld-mark { width: 128px !important; height: 128px !important; }
-  .ld-title { font-size: var(--fs-l); }
-}
-@media (max-height: 460px) { .ld-tip, .ld-plane { display: none; } .ld-stage { --r: 74px; width: 170px; height: 170px; } .ld-mark { width: 92px !important; height: 92px !important; } .ld-badge { transform: scale(0.8); } }
-@media (prefers-reduced-motion: reduce) { .ld-clouds i, .ld-plane, .ld-ring, .ld-badge, .ld-bar i { animation: none !important; } .ld-plane { display: none; } }
 
 /* ==========================================================================
    Polish pass 2: the small things that make a page look hand-made.
