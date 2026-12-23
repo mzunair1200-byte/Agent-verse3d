@@ -21,7 +21,9 @@ export default function Minimap() {
     cv.width = cv.height = px * dpr;
     cv.style.width = cv.style.height = `${px}px`;
     ctx.scale(dpr, dpr);
-    const s = px / 2 / (R + 2); // world → pixels
+    // World → pixels. The island (radius R) plus a 2-unit margin fits in half the canvas.
+    // A world point (x, z) is drawn at pixel (c + x*s, c + z*s); the fountain (0, 0) is the centre c.
+    const s = px / 2 / (R + 2);
     const c = px / 2;
     let raf;
     const draw = () => {
@@ -73,7 +75,10 @@ export default function Minimap() {
           ctx.restore();
         }
       }
-      // player arrow
+      // Player arrow. Position and heading come from `live.player`, which stepPlayer()
+      // (world/systems.js) rewrites every frame. It is a plain object, not React state,
+      // so reading it here costs nothing. The rotation sign/offset converts the world
+      // heading into canvas rotation (the triangle's tip is drawn pointing up).
       const { x, z, ry } = live.player;
       ctx.save();
       ctx.translate(c + x * s, c + z * s);

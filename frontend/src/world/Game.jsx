@@ -244,6 +244,10 @@ export default function Game() {
 }
 
 // Name plate over the building + status marker over the robot.
+// These are normal HTML elements pinned to a 3D point: drei's <Html position=[x,y,z]>
+// projects that world point to the screen every frame, so the card follows the building
+// as the camera moves. The status icon changes because we subscribe to this agent's
+// status in the store (only this component re-renders when it changes).
 function StationLabels({ id, station }) {
   const a = AGENTS[id];
   const status = useRun((s) => s.agents[id].status);

@@ -219,6 +219,11 @@ const BUILD = {
   },
 };
 
+// Builds the 4 station buildings and adds them to `root`. For each agent it makes ONE group:
+// everything inside (yard, house, robot, props) uses local coordinates, so moving/turning
+// the group places the whole station. The group is turned to face the plaza.
+// Solid parts are registered in `colliders` as {x, z, r} circles (invisible walls).
+// Returns refs per agent; the Blender loader later hides `shell` and adds the .glb house.
 export function buildStations(root, colliders) {
   const stations = {};
   for (const [id, a] of Object.entries(AGENTS)) {

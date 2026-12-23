@@ -102,6 +102,16 @@ function stepCodePlayer(p, b, moving, speed, running, airborne, time, dt) {
   }
 }
 
+// Moves the player one frame. Simple version: ask "where does the player want to go?"
+// (keys, joystick or a tapped point), take a small step that way, push the player out of
+// anything solid, then apply jump/gravity and play the right animation.
+//   w         the world object from buildWorld()
+//   dt        seconds since the last frame (so speed is the same at any frame rate)
+//   camera    used to turn "W = forward" into a world direction (see cameraAxes)
+//   camTarget the point the camera looks at (also used by cameraAxes)
+// `b` (w.body) is the player's DATA: x/z position, y height, vy fall speed, ry heading.
+// The visible character only follows it. At the end b is copied into `live.player`
+// for the minimap, and stepCamera() reads the same `b` to follow the player.
 export function stepPlayer(w, dt, camera, camTarget, time) {
   const b = w.body;
   const { fx, fz, rx, rz } = cameraAxes(camera, camTarget);
@@ -622,6 +632,14 @@ const camLook = new THREE.Vector3();
 let camInit = false;
 let lastNear = null;
 
+// How the camera depends on the player: `b` is the player's data (w.body), updated by
+// stepPlayer() just before this runs. `target` is the player's chest (x, z from b; y a bit
+// above the ground, rising slightly when jumping). `look` is the point the camera aims at
+// (normally `target`); `camLook` eases toward it, and the camera sits at a distance from
+// camLook set by yaw/pitch/dist. To make the camera stop following, make `look` a fixed point.
+//   w         the world (we use w.body, w.stations, w.sun, w.island.props, w.reveal)
+//   dt        seconds since the last frame (for frame-rate independent smoothing)
+//   portrait  true on a tall phone screen: the camera pulls back further
 export function stepCamera(w, camera, dt, portrait) {
   const s = useRun.getState();
   const b = w.body;

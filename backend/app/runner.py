@@ -282,6 +282,8 @@ def build_graph(emit: Emit, started: float):
         return state.get("revisions", 0) < MAX_REVISIONS and not too_late_for_review()
 
     def make_node(agent: str, reads: list[str], writes: str, file: str, prompt: str):
+        # One LangGraph node per STEPS row. The node reads the shared `state`, asks the model,
+        # and returns only what it adds ({writes: answer}); LangGraph merges that into the state.
         async def node(state: RunState) -> RunState:
             revising = agent == "writer" and bool(state.get("review"))
             intro = "Got Planner's notes. Rewriting the report." if revising else INTRO[agent]
